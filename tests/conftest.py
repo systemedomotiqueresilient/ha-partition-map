@@ -83,7 +83,7 @@ async def ha_deps(hass: HomeAssistant) -> None:
     """Dépendances lourdes (hassio, http…) déclarées chargées sans les démarrer."""
     from homeassistant.setup import async_setup_component
 
-    hass.config.components.update({"hassio", "http", "panel_custom", "websocket_api"})
+    hass.config.components.update({"frontend", "hassio", "http", "repairs", "websocket_api"})
     assert await async_setup_component(hass, "persistent_notification", {})
 
 

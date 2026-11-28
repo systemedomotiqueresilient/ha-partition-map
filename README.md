@@ -2,7 +2,7 @@
 
 # Partition Map
 
-![Version](https://img.shields.io/badge/version-0.6.0-blue)
+![Version](https://img.shields.io/badge/version-0.7.0-blue)
 
 Vue façon GParted des disques et partitions de Home Assistant OS : partitions orphelines, espace non alloué, slots A/B, sur un seul écran.
 
@@ -64,6 +64,10 @@ Partition Map est **en lecture seule** : aucune action sur les disques.
 Copie `custom_components/partition_map` dans `/config/custom_components/`, redémarre, puis ajoute l'intégration.
 
 Le panneau **Partition Map** apparaît dans la barre latérale (administrateurs uniquement).
+
+### Hub SDR
+
+Partition Map fait partie des intégrations SDR (Système Domotique Résilient). Seule, elle garde son entrée « Partition Map » dans le menu. Si une autre intégration SDR est installée, une réparation propose de les regrouper sous une seule entrée « Hub SDR » : chaque intégration y garde sa page, avec une vue d'ensemble de leur état. Rien ne change sans votre accord, et l'adresse `/partition-map` reste valable.
 
 ## Fonctionnement
 

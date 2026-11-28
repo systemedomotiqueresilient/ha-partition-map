@@ -117,7 +117,7 @@ const UNITS = {
 };
 const UNITS_KEY = "partition_map_units";
 // Doit être égal à la version de l'intégration (manifest.json) : vérifié par les tests.
-const PANEL_VERSION = "0.6.0";
+const PANEL_VERSION = "0.7.0";
 const RELOAD_KEY = "partition_map_reloaded_for";
 // Mode « simple » : rôles masqués dans le tableau (la barre reste complète)
 const SYSTEM_ROLES = new Set(["boot", "kernel", "system", "bootstate", "overlay"]);
@@ -206,6 +206,24 @@ class PartitionMapPanel extends HTMLElement {
     if (this._menu) this._menu.narrow = narrow;
   }
 
+  // Hub SDR (socle hub_sdr) : en mode intégré, le hub dessine la barre de titre
+  // et le bouton de menu ; la page ne garde que ses boutons.
+  set hub(hub) {
+    const was = this._embedded;
+    this._hub = hub;
+    if (this._hass && was !== this._embedded) {
+      this._renderShell();
+      this._renderContent();
+    }
+  }
+
+  get _embedded() {
+    return Boolean(this._hub && this._hub.embedded);
+  }
+
+  // Page sans sections : rien à faire (contrat hub_sdr_api v1).
+  set section(_section) {}
+
   get _t() {
     const lang = (this._hass?.language || "en").split("-")[0];
     return I18N[lang] || I18N.en;
@@ -251,6 +269,9 @@ class PartitionMapPanel extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         :host { display:block; background:var(--primary-background-color); min-height:100vh; color:var(--primary-text-color); }
+        :host([embedded]) { min-height:0; background:transparent; }
+        .toolbar.embedded { background:transparent; color:var(--primary-text-color); height:auto;
+          padding:16px 16px 0; max-width:1100px; margin:0 auto; justify-content:flex-end; box-sizing:border-box; }
         .toolbar { display:flex; align-items:center; gap:8px; height:56px; padding:0 12px;
           background:var(--app-header-background-color); color:var(--app-header-text-color, white);
           font-size:20px; }
@@ -285,18 +306,23 @@ class PartitionMapPanel extends HTMLElement {
         .note { line-height:1.5; max-width:900px; }
         @media (max-width: 700px) { .hide-narrow { display:none; } }
       </style>
-      <div class="toolbar">
-        <span class="menu"></span>
-        <span class="title">${esc(t.title)}</span>
+      <div class="toolbar${this._embedded ? " embedded" : ""}">
+        ${this._embedded ? "" : `<span class="menu"></span>
+        <span class="title">${esc(t.title)}</span>`}
         <button id="units" title="${esc(t.units_title)}"></button>
         <button id="refresh">${esc(t.refresh)}</button>
       </div>
       <div class="content" id="content"></div>
     `;
-    this._menu = document.createElement("ha-menu-button");
-    this._menu.hass = this._hass;
-    this._menu.narrow = this._narrow;
-    this.shadowRoot.querySelector(".menu").appendChild(this._menu);
+    this.toggleAttribute("embedded", this._embedded);
+    if (this._embedded) {
+      this._menu = null;
+    } else {
+      this._menu = document.createElement("ha-menu-button");
+      this._menu.hass = this._hass;
+      this._menu.narrow = this._narrow;
+      this.shadowRoot.querySelector(".menu").appendChild(this._menu);
+    }
     this.shadowRoot.getElementById("refresh").addEventListener("click", () => this._load(true));
     this.shadowRoot.getElementById("units").addEventListener("click", () => this._toggleUnits());
     this._updateUnitsButton();

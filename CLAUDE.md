@@ -17,6 +17,9 @@ Elle est en **lecture seule** : aucune action sur les disques. Elle ne se connec
 | `coordinator.py` | Occupation toutes les 5 min, partitions toutes les 30 min, puis appel aux alertes. |
 | `alerts.py` | Seuils, hystérésis, persistance (`Store`), envoi des notifications. |
 | `admin_phone.py` | **Module commun SDR, copié à l'identique** (voir plus bas). |
+| `hub_sdr/` | **Socle commun du Hub SDR, copié à l'identique** depuis ha-sdr (0.1.3, empreintes vérifiées par `tests/test_hub.py`). Pose le panneau et le hub. |
+| `hub.py` | Propre à Partition Map : descripteur de la brique et état pour la vue d'ensemble (`partition_map/hub_status`). |
+| `repairs.py` | Délègue au socle la réparation de regroupement `hub_sdr_grouping`. |
 | `config_flow.py` | Config flow (téléphone admin) et options flow (téléphone + seuils). |
 | `sensor.py` / `binary_sensor.py` | Téléphone admin, occupation par stockage, partition orpheline. |
 | `frontend/partition-map-panel.js` | Panneau sans build ; données via la commande WebSocket `partition_map/layout`. |
@@ -32,6 +35,12 @@ Endpoints utilisés : `/hardware/info`, `/host/info`, `/host/disks/default/usage
 - L'options flow écrit la cible dans `entry.data` (une seule source de vérité) et les seuils dans `entry.options`.
 - Interdit : écrire dans une autre intégration ou modifier son entité.
 - Envoi : toujours via `async_notify_admin` (service ou entité notify), jamais d'appel direct au service.
+
+## Hub SDR (spec : note 03 d'Evernote)
+- Le panneau n'est **plus** enregistré par Partition Map : `hub.async_register` l'inscrit dans le socle, qui pose `/partition-map` (et `/hub-sdr` quand plusieurs intégrations SDR sont regroupées). Ne pas réintroduire `panel_custom.async_register_panel`.
+- `hub_sdr/` ne se modifie jamais ici : évolution dans ha-sdr, puis recopie et mise à jour des empreintes de `tests/test_hub.py`.
+- `config_panel` reste `False` : Partition Map a un options flow, que la roue dentée doit continuer à ouvrir.
+- Le bloc `issues.hub_sdr_grouping` de `strings.json` et des traductions est imposé par le socle (textes fournis par lui).
 
 ## Règles
 - Aucune dépendance d'exécution (`manifest.json` → `"requirements": []`).

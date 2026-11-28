@@ -2,6 +2,21 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.0] - 2026-11-28
+
+### Ajouté
+- **Hub SDR.** Partition Map est la première brique du Hub SDR, le panneau latéral unique des intégrations SDR. Le socle commun `hub_sdr` **0.1.3** est copié tel quel depuis ha-sdr (commit e9b91d5), empreintes SHA-256 vérifiées par un test.
+  - **Seule**, Partition Map garde son entrée « Partition Map » dans le menu, à la même adresse (`/partition-map`), réservée aux administrateurs.
+  - **Avec une autre intégration SDR**, une réparation propose de les regrouper sous une seule entrée « Hub SDR » (`/hub-sdr`). Rien ne change avant validation. L'adresse `/partition-map` reste valable ensuite.
+  - **Vue d'ensemble du hub** : l'état de Partition Map (stockage critique, presque plein, partition orpheline, sinon occupation de la data), par la nouvelle commande WebSocket `partition_map/hub_status` (administrateurs).
+  - **À propos** dans le hub : version, code source, signalement d'un problème.
+- `repairs.py` : la réparation de regroupement est gérée par le socle.
+
+### Modifié
+- Le panneau n'est plus enregistré par Partition Map elle-même mais par le socle commun. Dans le hub, la page laisse au hub la barre de titre et le bouton de menu, et garde ses boutons « Unités » et « Actualiser ».
+- La roue dentée de l'intégration ouvre toujours les options (téléphone admin, seuils).
+- `manifest.json` : `frontend` remplace `panel_custom` dans les dépendances ; `repairs` en `after_dependencies`.
+
 ## [0.6.0] - 2026-11-28
 
 ### Modifié
