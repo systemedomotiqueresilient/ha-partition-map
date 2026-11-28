@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.1] - 2026-11-28
+
+### Corrigé
+- Socle commun `hub_sdr` passé en **0.1.4**, copié tel quel depuis ha-sdr (commit 934839f), empreintes vérifiées par un test. Avec une autre intégration SDR qui embarque une copie plus ancienne du socle (constaté sur l'instance de test, avec SDR Démo A en 0.1.1), les panneaux n'étaient pas mis à jour et la page affichait en boucle « Une nouvelle version est installée ».
+
 ## [0.7.0] - 2026-11-28
 
 ### Ajouté

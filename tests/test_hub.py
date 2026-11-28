@@ -22,11 +22,11 @@ from .conftest import make_entry
 
 HUB_DIR = Path(__file__).parents[1] / "custom_components/partition_map/hub_sdr"
 
-# Empreintes publiées dans ha-sdr (CHANGELOG_hub_sdr.md, version 0.1.3).
-HUB_SDR_VERSION = "0.1.3"
+# Empreintes publiées dans ha-sdr (CHANGELOG_hub_sdr.md, version 0.1.4).
+HUB_SDR_VERSION = "0.1.4"
 HUB_SDR_SHA256 = {
-    "__init__.py": "b34b310a317a19fc8efbdf2fb7070a120cf9813d570d62056c4ab2bcd1648e89",
-    "www/hub-sdr-panel.js": "91fb5c4b710134edca0746ff46d36ec16b2181f20e19239cd0fda42223d9bf02",
+    "__init__.py": "9395d68db7cbcb7875b4566b84e874feadbe3706f11492077ec238472e4c15ee",
+    "www/hub-sdr-panel.js": "daabbeba82259c104e96f748ac85c4a279ab35790a2c47161005489611fbdfd8",
     "www/grouping_fr.svg": "47788cb143b3434ccc15c3f7e42520d47d412c01f0b2dc2b4395cf2cf79b9c90",
     "www/grouping_en.svg": "e962d665bdbd39ca515a897b3ac74aa5a7225ce90db87662ff58dabb125a3f09",
 }

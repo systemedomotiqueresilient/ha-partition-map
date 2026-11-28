@@ -1,6 +1,6 @@
 """Hub SDR : socle commun du panneau latéral unifié des intégrations SDR.
 
-HUB_CORE_VERSION = "0.1.3"
+HUB_CORE_VERSION = "0.1.4"
 
 Ce dossier est copié À L'IDENTIQUE dans chaque intégration SDR, sous
 custom_components/<domaine>/hub_sdr/. Une intégration personnalisée ne peut pas
@@ -45,7 +45,7 @@ try:  # Repairs est toujours présent dans HA, mais reste facultatif ici.
 except ImportError:  # pragma: no cover
     from homeassistant.data_entry_flow import FlowHandler as RepairsFlow
 
-HUB_CORE_VERSION: Final = "0.1.3"
+HUB_CORE_VERSION: Final = "0.1.4"
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,6 +78,27 @@ ATTR_NOTIFY_SERVICE: Final = "notify_service"
 _WWW: Final = Path(__file__).parent / "www"
 
 _DEFAULT_SETTINGS: Final = {"grouped": False, "show_in_sidebar": True, "known": []}
+
+# Valeurs par défaut des clés d'une brique. Une brique peut avoir été inscrite
+# par une copie PLUS ANCIENNE du socle, qui ne connaît pas les clés ajoutées
+# depuis : l'implémentation (la copie la plus récente) ne doit jamais lire une
+# brique directement, seulement à travers _sorted_bricks, qui complète.
+_BRICK_DEFAULTS: Final = {
+    "title": "",
+    "icon": "mdi:puzzle",
+    "element": None,
+    "module_url": None,
+    "admin_only": True,
+    "config_panel": False,  # 0.1.2
+    "sections": [],
+    "status_command": None,
+    "api": None,
+    "substack_url": None,
+    "version": None,
+    "documentation": None,
+    "core_version": "0.0.0",
+    "descriptor": {},  # 0.1.4 : descripteur brut, pour les clés à venir
+}
 
 _TEXTS: Final = {
     "fr": {
@@ -189,7 +210,11 @@ def _owner(hub: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def _sorted_bricks(hub: dict[str, Any]) -> list[dict[str, Any]]:
-    return sorted(hub["bricks"].values(), key=lambda b: b["order"])
+    """Briques dans l'ordre d'inscription, complétées des clés manquantes."""
+    return [
+        {**_BRICK_DEFAULTS, **brick}
+        for brick in sorted(hub["bricks"].values(), key=lambda b: b["order"])
+    ]
 
 
 def _shell_url(domain: str) -> str:
@@ -288,6 +313,7 @@ async def async_register_brick(
             "documentation": _manifest_value(hass, domain, "documentation"),
             "core_version": HUB_CORE_VERSION,
             "shell_url": _shell_url(domain),
+            "descriptor": dict(descriptor),
         }
     )
     if entry.entry_id not in brick["entries"]:
@@ -388,7 +414,7 @@ async def _impl_on_register(hass: HomeAssistant, domain: str) -> None:
         settings["known"].append(domain)
         await _async_save_settings(hass)
         if settings["grouped"] and len(hub["bricks"]) >= 2:
-            title = _localized(hub["bricks"][domain]["title"], _lang(hass))
+            title = _localized(hub["bricks"][domain].get("title") or domain, _lang(hass))
             persistent_notification.async_create(
                 hass,
                 _text(hass, "joined_message").format(brick=title),
@@ -445,7 +471,7 @@ def _impl_apply(hass: HomeAssistant) -> None:
             desired[HUB_URL] = {
                 "sidebar_title": HUB_TITLE if show else None,
                 "sidebar_icon": HUB_ICON,
-                "require_admin": all(b["admin_only"] for b in hub["bricks"].values()),
+                "require_admin": all(b["admin_only"] for b in _sorted_bricks(hub)),
                 "config": {},
                 "config_panel_domain": None,
                 "module_url": owner["shell_url"],

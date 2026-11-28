@@ -1,7 +1,7 @@
 /*
  * Hub SDR : coquille du panneau latéral unifié des intégrations SDR.
  *
- * HUB_CORE_VERSION = "0.1.3"
+ * HUB_CORE_VERSION = "0.1.4"
  *
  * Copié À L'IDENTIQUE dans chaque intégration (custom_components/<domaine>/hub_sdr/www/).
  * Sans dépendance. Les données ne passent jamais par innerHTML : tout le texte
@@ -17,7 +17,7 @@
  * brique ne dessine ni barre de titre ni bouton de menu.
  */
 
-const HUB_CORE_VERSION = "0.1.3";
+const HUB_CORE_VERSION = "0.1.4";
 const ELEMENT_NAME = "hub-sdr-panel";
 
 const TXT = {

@@ -9,6 +9,7 @@
 - 0.5.0 : niveau de détail du tableau (Simple / Détaillé).
 - 0.6.0 : admin_phone 1.3.0, manifest et hacs.json au modèle commun, zip de release, tolérance à une indisponibilité passagère du Supervisor.
 - 0.7.0 : première brique du Hub SDR (socle hub_sdr 0.1.3).
+- 0.7.1 : socle hub_sdr 0.1.4 (cohabitation avec une copie plus ancienne du socle).
 
 ## Prochaines étapes
 - [ ] Hub SDR : tester la 0.7.0 sur l'instance de test (RPi 4), puis en production ; renseigner la fiche Substack de Partition Map (`substack_url`) quand elle existera.

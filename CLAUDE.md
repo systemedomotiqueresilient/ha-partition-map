@@ -17,7 +17,7 @@ Elle est en **lecture seule** : aucune action sur les disques. Elle ne se connec
 | `coordinator.py` | Occupation toutes les 5 min, partitions toutes les 30 min, puis appel aux alertes. |
 | `alerts.py` | Seuils, hystérésis, persistance (`Store`), envoi des notifications. |
 | `admin_phone.py` | **Module commun SDR, copié à l'identique** (voir plus bas). |
-| `hub_sdr/` | **Socle commun du Hub SDR, copié à l'identique** depuis ha-sdr (0.1.3, empreintes vérifiées par `tests/test_hub.py`). Pose le panneau et le hub. |
+| `hub_sdr/` | **Socle commun du Hub SDR, copié à l'identique** depuis ha-sdr (0.1.4, empreintes vérifiées par `tests/test_hub.py`). Pose le panneau et le hub. |
 | `hub.py` | Propre à Partition Map : descripteur de la brique et état pour la vue d'ensemble (`partition_map/hub_status`). |
 | `repairs.py` | Délègue au socle la réparation de regroupement `hub_sdr_grouping`. |
 | `config_flow.py` | Config flow (téléphone admin) et options flow (téléphone + seuils). |
