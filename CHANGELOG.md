@@ -2,6 +2,22 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.1] - 2026-11-28
+
+### Corrigé
+- Socle `hub_sdr` 0.1.4, copié tel quel depuis ha-sdr (934839f). Avec une autre brique SDR inscrite par une copie plus ancienne du socle, la page pouvait rester bloquée sur « Une nouvelle version est installée » : la nouvelle copie applique désormais des valeurs par défaut à toutes les clés d'une brique.
+
+## [0.7.0] - 2026-11-28
+
+### Ajouté
+- **Première brique du Hub SDR** (socle commun `hub_sdr`, copié tel quel depuis ha-sdr, empreintes vérifiées par `tests/test_hub.py`). Seule, Partition Map garde sa page `/partition-map` (titre « Partition Map », administrateurs). Avec une autre intégration SDR, une réparation propose de regrouper les pages sous une seule entrée de menu, « Hub SDR » (`/hub-sdr`) ; l'ancienne adresse reste valable.
+- Commande WebSocket `partition_map/hub_status` (administrateurs) pour la vue d'ensemble du hub : stockage critique, presque plein, partition orpheline, sinon occupation de la data.
+
+### Modifié
+- Le panneau n'est plus enregistré par Partition Map elle-même mais par le socle. Dans le hub, la page laisse au hub la barre de titre et le bouton de menu.
+- La roue dentée de l'intégration ouvre toujours les options (`config_panel` à False).
+- Manifest : `frontend` remplace `panel_custom` ; `repairs` en after_dependencies.
+
 ## [0.6.0] - 2026-11-28
 
 ### Modifié

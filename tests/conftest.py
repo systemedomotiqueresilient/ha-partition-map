@@ -74,6 +74,19 @@ def supervisor() -> Generator[FakeSupervisor]:
             "custom_components.partition_map._async_register_frontend",
             new=AsyncMock(),
         ),
+        # Socle hub_sdr : panneaux et réparation testés à part (tests/test_hub.py)
+        patch(
+            "custom_components.partition_map.hub_sdr.async_register_brick",
+            new=AsyncMock(),
+        ),
+        patch(
+            "custom_components.partition_map.hub_sdr.async_unregister_brick",
+            new=AsyncMock(),
+        ),
+        patch(
+            "custom_components.partition_map.hub_sdr.async_remove_brick",
+            new=AsyncMock(),
+        ),
     ):
         yield fake
 
@@ -83,7 +96,7 @@ async def ha_deps(hass: HomeAssistant) -> None:
     """Dépendances lourdes (hassio, http…) déclarées chargées sans les démarrer."""
     from homeassistant.setup import async_setup_component
 
-    hass.config.components.update({"hassio", "http", "panel_custom", "websocket_api"})
+    hass.config.components.update({"hassio", "http", "frontend", "repairs", "websocket_api"})
     assert await async_setup_component(hass, "persistent_notification", {})
 
 

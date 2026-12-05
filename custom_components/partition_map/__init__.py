@@ -6,14 +6,14 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from homeassistant.components import panel_custom, websocket_api
-from homeassistant.components.frontend import async_remove_panel
+from homeassistant.components import websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 import voluptuous as vol
 
+from . import hub, hub_sdr
 from .admin_phone import CONF_ADMIN_NOTIFY_TARGET
 from .alerts import AlertManager
 from .const import (
@@ -21,11 +21,7 @@ from .const import (
     DEFAULT_DETAIL_LEVEL,
     DOMAIN,
     NAME,
-    PANEL_COMPONENT,
-    PANEL_ICON,
-    PANEL_URL_PATH,
     STATIC_URL,
-    VERSION,
 )
 from .coordinator import PartitionMapConfigEntry, PartitionMapCoordinator
 
@@ -34,7 +30,6 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
-PANEL_JS = "partition-map-panel.js"
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -59,6 +54,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: PartitionMapConfigEntry)
 
     await _async_register_frontend(hass)
     websocket_api.async_register_command(hass, ws_layout)
+    # Hub SDR : la page est posée par le socle commun, à l'adresse /partition-map
+    # tant que Partition Map est seule, puis dans le hub (/hub-sdr).
+    await hub.async_register(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # Cible ou seuils modifiés par l'options flow : on recharge.
@@ -71,34 +69,26 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: PartitionMapConfigEntry) -> bool:
-    """Décharge l'intégration et retire le panneau."""
-    async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    """Décharge l'intégration ; le Hub SDR retire ou réorganise les panneaux."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        await hub_sdr.async_unregister_brick(hass, entry)
+    return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Suppression définitive : on efface l'état des alertes."""
+    """Suppression définitive : on efface l'état des alertes et on quitte le hub."""
     await AlertManager(hass, entry).async_remove()
+    await hub_sdr.async_remove_brick(hass, entry)
 
 
 async def _async_register_frontend(hass: HomeAssistant) -> None:
-    """Sert le JS du panneau et l'ajoute à la barre latérale (admins seulement)."""
+    """Sert le JS de la page. Le panneau lui-même est posé par le Hub SDR."""
     if not hass.data.get(f"{DOMAIN}_static"):
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
         )
         hass.data[f"{DOMAIN}_static"] = True
-
-    await panel_custom.async_register_panel(
-        hass,
-        frontend_url_path=PANEL_URL_PATH,
-        webcomponent_name=PANEL_COMPONENT,
-        sidebar_title=NAME,
-        sidebar_icon=PANEL_ICON,
-        # ?v= force le rechargement du JS après une mise à jour HACS
-        module_url=f"{STATIC_URL}/{PANEL_JS}?v={VERSION}",
-        require_admin=True,
-    )
 
 
 @websocket_api.require_admin
