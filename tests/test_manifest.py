@@ -30,7 +30,7 @@ def test_hacs_json_follows_template() -> None:
     hacs = json.loads((ROOT / "hacs.json").read_text())
     assert hacs == {
         "name": "Partition Map",
-        "homeassistant": "2026.2.0",
+        "homeassistant": "2026.3.0",
         "zip_release": True,
         "filename": "partition_map.zip",
     }

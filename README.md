@@ -2,7 +2,9 @@
 
 # Partition Map
 
-![Version](https://img.shields.io/badge/version-0.7.1-blue)
+<!-- ha-marketplace:exclude-start -->
+![Version](https://img.shields.io/badge/version-0.7.2-blue)
+<!-- ha-marketplace:exclude-end -->
 
 Vue façon GParted des disques et partitions de Home Assistant OS : partitions orphelines, espace non alloué, slots A/B, sur un seul écran.
 
@@ -49,11 +51,19 @@ Partition Map est **en lecture seule** : aucune action sur les disques.
 ## Prérequis
 
 - Home Assistant OS ou Supervised (les données viennent du Supervisor)
-- Home Assistant 2026.2 ou plus récent (l'icône s'affiche à partir de 2026.3)
+- Home Assistant 2026.3 ou plus récent
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### HACS (dépôt personnalisé)
+[![Ouvrir dans le Marketplace ou HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=systemedomotiqueresilient&repository=ha-partition-map&category=integration)
+
+### Marketplace (HA 2026.11 et plus)
+
+1. Paramètres → Marketplace → « Ajouter grâce à un lien » (en haut à droite) → `https://github.com/systemedomotiqueresilient/ha-partition-map` → Ajouter. Il faut avoir connecté un compte GitHub au Marketplace.
+2. Installe **Partition Map** : la page d'ajout de l'intégration s'ouvre ensuite.
+
+### HACS (HA 2026.3 à 2026.10)
 
 1. HACS → ⋮ → Dépôts personnalisés → ajoute l'URL de ce dépôt, type **Intégration**
 2. Installe **Partition Map** et redémarre Home Assistant
@@ -62,6 +72,7 @@ Partition Map est **en lecture seule** : aucune action sur les disques.
 ### Manuelle
 
 Copie `custom_components/partition_map` dans `/config/custom_components/`, redémarre, puis ajoute l'intégration.
+<!-- ha-marketplace:exclude-end -->
 
 Le panneau **Partition Map** apparaît dans la barre latérale (administrateurs uniquement).
 

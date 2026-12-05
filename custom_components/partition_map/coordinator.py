@@ -11,6 +11,11 @@ from homeassistant.components.hassio.handler import HassioAPIError
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+try:  # HA 2026.12 et plus : un Supervisor injoignable est journalisé une fois, en INFO
+    from homeassistant.helpers.update_coordinator import UpdateFailedUnreachable
+except ImportError:  # HA 2026.3 à 2026.11
+    UpdateFailedUnreachable = UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -149,7 +154,7 @@ class PartitionMapCoordinator(DataUpdateCoordinator[PartitionMapData]):
         try:
             hardware = await async_supervisor_get(self.hass, "/hardware/info")
         except HassioAPIError as err:
-            raise UpdateFailed(f"Lecture de /hardware/info impossible : {err}") from err
+            raise UpdateFailedUnreachable(f"Lecture de /hardware/info impossible : {err}") from err
         self._disks = build_layout(hardware)
 
         try:

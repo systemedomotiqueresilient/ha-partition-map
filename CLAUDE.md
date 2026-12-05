@@ -40,7 +40,7 @@ Endpoints utilisés : `/hardware/info`, `/host/info`, `/host/disks/default/usage
 - Le panneau n'est **plus** enregistré par Partition Map : `hub.async_register` l'inscrit dans le socle, qui pose `/partition-map` (et `/hub-sdr` quand plusieurs intégrations SDR sont regroupées). Ne pas réintroduire `panel_custom.async_register_panel`.
 - `hub_sdr/` ne se modifie jamais ici : évolution dans ha-sdr, puis recopie et mise à jour des empreintes de `tests/test_hub.py`.
 - `config_panel` reste `False` : Partition Map a un options flow, que la roue dentée doit continuer à ouvrir.
-- Le bloc `issues.hub_sdr_grouping` de `strings.json` et des traductions est imposé par le socle (textes fournis par lui).
+- Le bloc `issues.hub_sdr_grouping` des traductions (`en.json` et `fr.json`) est imposé par le socle (textes fournis par lui).
 
 ## Règles
 - Aucune dépendance d'exécution (`manifest.json` → `"requirements": []`).
@@ -48,14 +48,18 @@ Endpoints utilisés : `/hardware/info`, `/host/info`, `/host/disks/default/usage
 - Logs (consigne Bug Beacon) : tout message de niveau WARNING ou plus du logger `custom_components.partition_map` devient une réparation chez l'utilisateur. Les cas normaux ou passagers (Supervisor momentanément indisponible, montage injoignable) restent en DEBUG ; `_LOGGER.exception` est réservé aux vrais bugs.
 - Ne jamais modifier le code de Sentinel ni de Spook.
 - Ne jamais envoyer l'adresse e-mail du compte à un service externe.
-- Textes FR et EN : `strings.json` = anglais, `translations/fr.json` et `translations/en.json` synchronisés.
+- Textes FR et EN : pas de `strings.json` (guide du Marketplace : une intégration personnalisée livre des traductions complètes). `translations/en.json` est la référence anglaise, `translations/fr.json` a exactement les mêmes clés (un test le vérifie).
+- Version minimale de HA : plancher SDR 2026.3 (`hacs.json`), vérifié par `tools/iqs_check.py` (copie de ha-sdr 1.1.0, empreinte dans `tests/test_quality_scale.py`). Une API plus récente s'importe avec un repli (exemple : `UpdateFailedUnreachable` dans `coordinator.py`).
+- Flows : toujours `async_show_form`, `async_create_entry`, `async_abort` ; jamais un type en simple chaîne (TypeError depuis HA 2026.12).
+- Gel : tant que Partition Map n'est pas au catalogue du Marketplace, seulement des travaux d'alignement, pas de nouvelle fonction.
 - Version cohérente partout : `VERSION`, `manifest.json`, `const.py` (`VERSION`), `PANEL_VERSION` dans `frontend/partition-map-panel.js`, `pyproject.toml`, README, CHANGELOG. Si `PANEL_VERSION` est oublié, le panneau affiche « mis à jour » en permanence (un test le vérifie).
 - Toute évolution de `entry.data` : incrémenter `MINOR_VERSION` du config flow et compléter `async_migrate_entry`.
 
 ## Vérifications avant livraison
 ```bash
 pip install -r requirements_test.txt
-pytest --cov            # couverture >= 50 % (actuellement 93 %)
+pytest --cov            # couverture >= 50 %
+python3 tools/iqs_check.py custom_components/partition_map   # niveau argent : pas encore adopté (pas de quality_scale.yaml)
 ruff check custom_components/ tests/
 ruff format --check custom_components/ tests/
 python3 tools/check_layout.py hw.json   # sur un export réel
