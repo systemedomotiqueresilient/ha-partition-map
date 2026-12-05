@@ -2,6 +2,19 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.2] - 2026-12-05
+
+Alignement sur les règles de publication de Home Assistant (note 04 d'Evernote, section 7), avant l'inscription au catalogue du Marketplace. Aucune nouvelle fonction.
+
+### Modifié
+- **Version minimale : Home Assistant 2026.3** (`hacs.json`), le plancher SDR.
+- Plus de `strings.json` : comme le demande le guide du Marketplace, `translations/en.json` et `translations/fr.json` sont complets et ont les mêmes clés.
+- Supervisor injoignable au premier chargement : `UpdateFailedUnreachable` (HA 2026.12 et plus, journalisé une fois en INFO), avec repli sur `UpdateFailed` avant 2026.12.
+- README : sections d'installation Marketplace (HA 2026.11 et plus) et HACS (2026.3 à 2026.10), bouton « Ouvrir dans HACS », et passages masqués dans le Marketplace (`ha-marketplace:exclude`) pour l'installation et le badge.
+
+### Ajouté
+- `tools/iqs_check.py` 1.1.0, copié tel quel depuis ha-sdr. `tests/test_quality_scale.py` vérifie son empreinte et ses contrôles de publication (pas de `strings.json`, `en.json` présent, plancher de `hacs.json`).
+
 ## [0.7.1] - 2026-11-28
 
 ### Corrigé

@@ -24,5 +24,5 @@
   "issue_tracker": "https://github.com/systemedomotiqueresilient/ha-partition-map/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.7.1"
+  "version": "0.7.2"
 }
