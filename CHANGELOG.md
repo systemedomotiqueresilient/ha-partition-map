@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.3] - 2026-12-13
+
+Conformité avant l'inscription au catalogue. Aucune nouvelle fonction.
+
+### Modifié
+- Le nom d'hôte, l'occupation de la partition de données et la liste des stockages réseau sont lus par la bibliothèque officielle `aiohasupervisor` (client public de l'intégration `hassio`), au lieu du client « passthrough » interne.
+- Exception documentée (README, CLAUDE.md), limitée aux deux lectures qu'`aiohasupervisor` ne propose pas : `/hardware/info` (table des partitions) et l'occupation d'un stockage réseau. Un test vérifie qu'aucune autre lecture n'utilise le client interne.
+
 ## [0.7.2] - 2026-12-05
 
 Alignement sur les règles de publication de Home Assistant (note 04 d'Evernote, section 7), avant l'inscription au catalogue du Marketplace. Aucune nouvelle fonction.

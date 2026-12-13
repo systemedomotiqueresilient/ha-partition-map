@@ -12,7 +12,7 @@ Elle est en **lecture seule** : aucune action sur les disques. Elle ne se connec
 ## Architecture
 | Fichier | Rôle |
 |---|---|
-| `supervisor.py` | Seul point d'accès au Supervisor (`async_supervisor_get`). |
+| `supervisor.py` | Seul point d'accès au Supervisor : client public `aiohasupervisor` (`async_host_info`, `async_data_usage`, `async_mounts`) et, en exception, `async_supervisor_get` (passthrough). |
 | `layout.py` | Module **pur** (aucun import HA) : construit disques → partitions depuis `/hardware/info`. |
 | `coordinator.py` | Occupation toutes les 5 min, partitions toutes les 30 min, puis appel aux alertes. |
 | `alerts.py` | Seuils, hystérésis, persistance (`Store`), envoi des notifications. |
@@ -24,7 +24,9 @@ Elle est en **lecture seule** : aucune action sur les disques. Elle ne se connec
 | `sensor.py` / `binary_sensor.py` | Téléphone admin, occupation par stockage, partition orpheline. |
 | `frontend/partition-map-panel.js` | Panneau sans build ; données via la commande WebSocket `partition_map/layout`. |
 
-Endpoints utilisés : `/hardware/info`, `/host/info`, `/host/disks/default/usage`, `/mounts`, `/host/disks/{montage}/usage`.
+Endpoints utilisés : `/host/info`, `/host/disks/default/usage` et `/mounts` par le client public `aiohasupervisor` (`get_supervisor_client`) ; `/hardware/info` et `/host/disks/{montage}/usage` par le client passthrough.
+
+**Exception à la règle « pas de bricolage »** (accordée par Mathieu le 2026-12-10, journal Evernote) : le client passthrough (`homeassistant.components.hassio.handler.get_supervisor_passthrough_client`, repli `hass.data["hassio"]`) est une API interne de HA. Il est limité aux deux lectures absentes d'`aiohasupervisor`, en GET seulement ; `tests/test_supervisor.py` échoue si une autre lecture l'utilise. Toute nouvelle lecture passe par `aiohasupervisor`. À retirer dès qu'`aiohasupervisor` propose ces lectures (proposition à home-assistant-libs/python-supervisor-client, faite par Mathieu depuis son compte).
 
 ## Convention « téléphone admin » (commune à toutes les intégrations SDR)
 - `admin_phone.py` est copié **à l'identique** depuis le dépôt de référence `systemedomotiqueresilient/ha-sdr` (actuellement MODULE_VERSION 1.3.0, SHA-256 vérifié par `tests/test_admin_phone.py`). Ne jamais le modifier ici : toute évolution se fait dans ha-sdr, puis on recopie et on met à jour l'empreinte du test.

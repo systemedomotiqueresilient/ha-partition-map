@@ -3,7 +3,7 @@
 # Partition Map
 
 <!-- ha-marketplace:exclude-start -->
-![Version](https://img.shields.io/badge/version-0.7.2-blue)
+![Version](https://img.shields.io/badge/version-0.7.3-blue)
 <!-- ha-marketplace:exclude-end -->
 
 Vue façon GParted des disques et partitions de Home Assistant OS : partitions orphelines, espace non alloué, slots A/B, sur un seul écran.
@@ -82,14 +82,20 @@ Partition Map fait partie des intégrations SDR (Système Domotique Résilient).
 
 ## Fonctionnement
 
-L'intégration lit le Supervisor : l'occupation toutes les 5 minutes, la table des partitions toutes les 30 minutes ou à la demande avec le bouton « Actualiser ».
+L'intégration lit le Supervisor, en lecture seule : l'occupation toutes les 5 minutes, la table des partitions toutes les 30 minutes ou à la demande avec le bouton « Actualiser ».
 
-- `/hardware/info` : disques (UDisks2) et périphériques bloc (udev). Les attributs udev donnent pour chaque partition son nom GPT, sa position, sa taille et son type de système de fichiers, y compris les partitions sans système de fichiers comme `hassos-bootstate`. Les points de montage viennent d'UDisks2. Les deux sources sont reliées par le numéro de série du disque.
+Par la bibliothèque officielle `aiohasupervisor` (client public de l'intégration `hassio`) :
+
 - `/host/disks/default/usage` : occupation de la partition de données active.
-- `/mounts` et `/host/disks/<montage>/usage` : occupation des stockages réseau.
+- `/mounts` : liste des stockages réseau.
 - `/host/info` : nom d'hôte affiché dans les alertes.
 
-> L'accès à `/hardware/info` passe par le client « passthrough » interne de l'intégration `hassio`, faute de module matériel dans `aiohasupervisor`. Cette API interne peut changer d'une version de Home Assistant à l'autre.
+Par le client « passthrough » de l'intégration `hassio` (voir l'encadré) :
+
+- `/hardware/info` : disques (UDisks2) et périphériques bloc (udev). Les attributs udev donnent pour chaque partition son nom GPT, sa position, sa taille et son type de système de fichiers, y compris les partitions sans système de fichiers comme `hassos-bootstate`. Les points de montage viennent d'UDisks2. Les deux sources sont reliées par le numéro de série du disque.
+- `/host/disks/<montage>/usage` : occupation de chaque stockage réseau.
+
+> **Exception, limitée à ces deux lectures.** `aiohasupervisor` ne sait pas encore lire `/hardware/info` (la table des partitions, sans laquelle Partition Map n'a pas de raison d'être) ni l'occupation d'un montage. Ces deux lectures passent donc par le client « passthrough » de l'intégration `hassio`, une API interne de Home Assistant, en GET seulement. Elle peut changer d'une version de Home Assistant à l'autre ; un test vérifie qu'aucune autre lecture ne l'utilise. L'exception sera retirée dès qu'`aiohasupervisor` proposera ces lectures (une demande est prévue auprès de ses mainteneurs).
 
 ## Développement
 

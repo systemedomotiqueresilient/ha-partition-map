@@ -7,7 +7,6 @@ from datetime import datetime
 import logging
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.components.hassio.handler import HassioAPIError
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -29,7 +28,13 @@ from .const import (
     VERSION,
 )
 from .layout import Disk, as_dict, build_layout
-from .supervisor import async_supervisor_get
+from .supervisor import (
+    SUPERVISOR_ERRORS,
+    async_data_usage,
+    async_host_info,
+    async_mounts,
+    async_supervisor_get,
+)
 
 if TYPE_CHECKING:
     from .alerts import AlertManager
@@ -153,30 +158,30 @@ class PartitionMapCoordinator(DataUpdateCoordinator[PartitionMapData]):
     async def _async_update_layout(self) -> None:
         try:
             hardware = await async_supervisor_get(self.hass, "/hardware/info")
-        except HassioAPIError as err:
+        except SUPERVISOR_ERRORS as err:
             raise UpdateFailedUnreachable(f"Lecture de /hardware/info impossible : {err}") from err
         self._disks = build_layout(hardware)
 
         try:
-            host = await async_supervisor_get(self.hass, "/host/info")
+            host = await async_host_info(self.hass)
             self._hostname = host.get("hostname") or self._hostname
-        except HassioAPIError as err:
+        except SUPERVISOR_ERRORS as err:
             _LOGGER.debug("Nom d'hôte indisponible : %s", err)
 
     async def _async_storages(self) -> dict[str, StorageUsage]:
         storages: dict[str, StorageUsage] = {}
         try:
-            raw = await async_supervisor_get(self.hass, "/host/disks/default/usage")
+            raw = await async_data_usage(self.hass)
             storages[STORAGE_DATA] = _usage(STORAGE_DATA, "data", raw)
-        except HassioAPIError as err:
+        except SUPERVISOR_ERRORS as err:
             _LOGGER.debug("Occupation de la data indisponible : %s", err)
 
         if not self.config_entry.options.get(CONF_INCLUDE_MOUNTS, DEFAULT_INCLUDE_MOUNTS):
             return storages
 
         try:
-            mounts = (await async_supervisor_get(self.hass, "/mounts")).get("mounts", [])
-        except HassioAPIError as err:
+            mounts = await async_mounts(self.hass)
+        except SUPERVISOR_ERRORS as err:
             _LOGGER.debug("Liste des montages indisponible : %s", err)
             return storages
 
@@ -188,7 +193,7 @@ class PartitionMapCoordinator(DataUpdateCoordinator[PartitionMapData]):
                 raw = await async_supervisor_get(
                     self.hass, f"/host/disks/{name}/usage", timeout=MOUNT_USAGE_TIMEOUT
                 )
-            except HassioAPIError as err:
+            except SUPERVISOR_ERRORS as err:
                 # Serveur injoignable, montage inactif ou Supervisor trop ancien
                 _LOGGER.debug("Occupation du montage %s indisponible : %s", name, err)
                 continue

@@ -5,9 +5,12 @@ from __future__ import annotations
 from collections.abc import Generator
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+from aiohasupervisor import SupervisorError
+from aiohasupervisor.models import MountType
 from homeassistant.components.hassio.handler import HassioAPIError
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -37,21 +40,13 @@ class FakeSupervisor:
             "BackUP_HAOS": (200 * GB, 215.51 * GB)
         }
         self.hardware_ok = True
+        self.mounts_error = False
 
     async def get(self, hass: HomeAssistant, path: str, timeout: int = 10) -> dict[str, Any]:
         if path == "/hardware/info":
             if not self.hardware_ok:
                 raise HassioAPIError("boom")
             return HARDWARE["data"]
-        if path == "/host/info":
-            return {"hostname": "haos-test"}
-        if path == "/host/disks/default/usage":
-            if self.data_usage is None:
-                raise HassioAPIError("no usage")
-            used, total = self.data_usage
-            return {"id": "root", "used_bytes": int(used), "total_bytes": int(total)}
-        if path == "/mounts":
-            return {"mounts": [{"name": n, "type": "cifs"} for n in self.mounts]}
         if path.startswith("/host/disks/") and path.endswith("/usage"):
             name = path.split("/")[3]
             value = self.mounts.get(name)
@@ -62,10 +57,41 @@ class FakeSupervisor:
         raise HassioAPIError(f"unexpected {path}")
 
 
+class FakeSupervisorClient:
+    """Double du client public aiohasupervisor (get_supervisor_client)."""
+
+    def __init__(self, fake: FakeSupervisor) -> None:
+        self.host = SimpleNamespace(info=self._host_info, get_disk_usage=self._disk_usage)
+        self.mounts = SimpleNamespace(info=self._mounts_info)
+        self._fake = fake
+
+    async def _host_info(self) -> Any:
+        return SimpleNamespace(hostname="haos-test")
+
+    async def _disk_usage(self, max_depth: int = 1) -> Any:
+        if self._fake.data_usage is None:
+            raise SupervisorError("no usage")
+        used, total = self._fake.data_usage
+        return SimpleNamespace(id="root", used_bytes=int(used), total_bytes=int(total))
+
+    async def _mounts_info(self) -> Any:
+        if self._fake.mounts_error:
+            raise SupervisorError("mounts down")
+        return SimpleNamespace(
+            default_backup_mount=None,
+            mounts=[SimpleNamespace(name=n, type=MountType.CIFS) for n in self._fake.mounts],
+        )
+
+
 @pytest.fixture
 def supervisor() -> Generator[FakeSupervisor]:
     fake = FakeSupervisor()
+    client = FakeSupervisorClient(fake)
     with (
+        patch(
+            "custom_components.partition_map.supervisor.get_supervisor_client",
+            return_value=client,
+        ),
         patch(
             "custom_components.partition_map.coordinator.async_supervisor_get",
             side_effect=fake.get,
