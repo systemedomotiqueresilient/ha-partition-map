@@ -3,7 +3,7 @@
 # Partition Map
 
 <!-- ha-marketplace:exclude-start -->
-![Version](https://img.shields.io/badge/version-0.7.3-blue)
+![Version](https://img.shields.io/badge/version-0.7.4-blue)
 <!-- ha-marketplace:exclude-end -->
 
 Vue façon GParted des disques et partitions de Home Assistant OS : partitions orphelines, espace non alloué, slots A/B, sur un seul écran.

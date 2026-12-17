@@ -18,7 +18,8 @@ from __future__ import annotations
 from typing import Any
 
 from aiohasupervisor import SupervisorError
-from homeassistant.components.hassio import HassioAPIError, get_supervisor_client
+from homeassistant.components.hassio import get_supervisor_client
+from homeassistant.components.hassio.handler import HassioAPIError
 from homeassistant.core import HomeAssistant
 
 try:  # Core récent : client passthrough (non réexporté par hassio/__init__.py)

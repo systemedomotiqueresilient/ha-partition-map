@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.4] - 2026-12-17
+
+### Corrigé
+- **L'intégration ne se chargeait plus avec Home Assistant récent** (ImportError : `cannot import name 'HassioAPIError' from 'homeassistant.components.hassio'`). La 0.7.3 importait cette erreur depuis le paquet `hassio`, qui ne la réexporte plus ; elle vient maintenant de `hassio.handler`, où elle est définie. Un test vérifie que seul `get_supervisor_client` est importé depuis le paquet.
+
 ## [0.7.3] - 2026-12-13
 
 Conformité avant l'inscription au catalogue. Aucune nouvelle fonction.

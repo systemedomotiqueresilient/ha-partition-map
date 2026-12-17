@@ -57,3 +57,19 @@ async def test_mounts_unavailable_keeps_data(hass: HomeAssistant, supervisor, ha
     storages = entry.runtime_data.data.storages
     assert set(storages) == {"data"}
     assert entry.runtime_data.data.hostname == "haos-test"
+
+
+def test_hassio_public_imports_only() -> None:
+    """Depuis le paquet hassio, n'importer que ce qu'il réexporte en public.
+
+    HA a retiré HassioAPIError des réexports de hassio/__init__.py : la 0.7.3
+    ne se chargeait plus (ImportError). Seul get_supervisor_client vient du
+    paquet ; le reste de l'exception passthrough vient de hassio.handler.
+    """
+    for path in PACKAGE.glob("*.py"):
+        source = path.read_text(encoding="utf-8")
+        for names in re.findall(
+            r"from homeassistant\.components\.hassio import \(?([^)\n]+)", source
+        ):
+            imported = {n.strip() for n in names.split(",") if n.strip()}
+            assert imported <= {"get_supervisor_client"}, (path.name, imported)
