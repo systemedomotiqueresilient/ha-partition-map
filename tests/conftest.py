@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from datetime import datetime
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,7 +25,7 @@ if not hasattr(hassio_handler, "get_supervisor_passthrough_client"):
         raise RuntimeError("client passthrough non remplacé dans ce test")
 
     hassio_handler.get_supervisor_passthrough_client = _missing_passthrough
-from aiohasupervisor.models import MountType
+from aiohasupervisor.models import BackupType, MountType
 from homeassistant.components.hassio.handler import HassioAPIError
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -55,6 +56,17 @@ class FakeSupervisor:
         }
         self.hardware_ok = True
         self.mounts_error = False
+        # (nom, date ISO, type, {emplacement: taille}) ; None = emplacement local
+        self.backups: list[tuple[str, str, str, dict[str | None, float]]] | None = [
+            (
+                "Automatic backup",
+                "2026-12-17T03:00:00+00:00",
+                "full",
+                {None: 2.1 * GB, "BackUP_HAOS": 2.1 * GB},
+            ),
+            ("Addon", "2026-12-16T22:00:00+00:00", "partial", {".local": 1.1 * GB}),
+        ]
+        self.issue_types: set[str] = set()
 
     async def get(self, hass: HomeAssistant, path: str, timeout: int = 10) -> dict[str, Any]:
         if path == "/hardware/info":
@@ -77,7 +89,31 @@ class FakeSupervisorClient:
     def __init__(self, fake: FakeSupervisor) -> None:
         self.host = SimpleNamespace(info=self._host_info, get_disk_usage=self._disk_usage)
         self.mounts = SimpleNamespace(info=self._mounts_info)
+        self.backups = SimpleNamespace(list=self._backups_list)
+        self.resolution = SimpleNamespace(info=self._resolution_info)
         self._fake = fake
+
+    async def _backups_list(self) -> Any:
+        if self._fake.backups is None:
+            raise SupervisorError("backups down")
+        return [
+            SimpleNamespace(
+                slug=f"slug{i}",
+                name=name,
+                date=datetime.fromisoformat(date),
+                type=BackupType(kind),
+                location_attributes={
+                    loc: SimpleNamespace(protected=False, size_bytes=int(size))
+                    for loc, size in locations.items()
+                },
+            )
+            for i, (name, date, kind, locations) in enumerate(self._fake.backups)
+        ]
+
+    async def _resolution_info(self) -> Any:
+        return SimpleNamespace(
+            issues=[SimpleNamespace(type=t) for t in sorted(self._fake.issue_types)]
+        )
 
     async def _host_info(self) -> Any:
         return SimpleNamespace(hostname="haos-test")

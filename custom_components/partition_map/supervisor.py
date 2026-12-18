@@ -2,7 +2,8 @@
 
 Tout ce que la bibliothèque officielle aiohasupervisor sait lire passe par
 elle (client public de l'intégration hassio : get_supervisor_client) :
-nom d'hôte, occupation de la partition de données, liste des montages.
+nom d'hôte, occupation de la partition de données, liste des montages,
+liste des sauvegardes et problèmes signalés par le Supervisor.
 
 Exception, limitée à deux lectures qu'aiohasupervisor ne propose pas :
 /hardware/info (disques et partitions, le cœur de Partition Map) et
@@ -20,6 +21,7 @@ from __future__ import annotations
 from typing import Any
 
 from aiohasupervisor import SupervisorError
+from aiohasupervisor.models.backups import LOCATION_LOCAL_STORAGE
 from homeassistant.components.hassio import get_supervisor_client
 from homeassistant.components.hassio.handler import (
     HassioAPIError,
@@ -50,6 +52,37 @@ async def async_mounts(hass: HomeAssistant) -> list[dict[str, Any]]:
         {"name": mount.name, "type": str(getattr(mount, "type", "") or "") or None}
         for mount in info.mounts
     ]
+
+
+async def async_backups(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Sauvegardes connues du Supervisor, avec leur taille par emplacement.
+
+    Emplacement None ou ".local" : la partition de données ; sinon le nom du
+    montage réseau.
+    """
+    backups = await get_supervisor_client(hass).backups.list()
+    result = []
+    for backup in backups:
+        locations = {
+            ("" if loc in (None, LOCATION_LOCAL_STORAGE) else str(loc)): int(attrs.size_bytes)
+            for loc, attrs in (backup.location_attributes or {}).items()
+        }
+        result.append(
+            {
+                "slug": backup.slug,
+                "name": backup.name,
+                "date": backup.date.isoformat(),
+                "type": str(backup.type),
+                "locations": locations,
+            }
+        )
+    return result
+
+
+async def async_supervisor_issue_types(hass: HomeAssistant) -> set[str]:
+    """Types des problèmes signalés par le Supervisor (« free_space »…)."""
+    info = await get_supervisor_client(hass).resolution.info()
+    return {str(issue.type) for issue in info.issues}
 
 
 async def async_supervisor_get(hass: HomeAssistant, path: str, timeout: int = 10) -> dict[str, Any]:

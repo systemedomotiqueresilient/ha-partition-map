@@ -23,16 +23,19 @@ from .const import (
     LAYOUT_INTERVAL,
     MOUNT_USAGE_TIMEOUT,
     STORAGE_DATA,
+    SUPERVISOR_ISSUE_FREE_SPACE,
     UPDATE_INTERVAL,
     VERSION,
 )
 from .layout import Disk, as_dict, build_layout
 from .supervisor import (
     SUPERVISOR_ERRORS,
+    async_backups,
     async_data_usage,
     async_host_info,
     async_mounts,
     async_supervisor_get,
+    async_supervisor_issue_types,
 )
 
 if TYPE_CHECKING:
@@ -65,11 +68,36 @@ class StorageUsage:
 
 
 @dataclass(slots=True)
+class BackupInfo:
+    """Une sauvegarde du Supervisor ; locations : emplacement → taille en octets.
+
+    Emplacement "" : la partition de données ; sinon le nom du montage réseau.
+    """
+
+    slug: str
+    name: str
+    date: str
+    type: str  # "full" ou "partial"
+    locations: dict[str, int] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
 class PartitionMapData:
     disks: list[Disk]
     storages: dict[str, StorageUsage] = field(default_factory=dict)
     hostname: str = "Home Assistant"
     updated: str = ""
+    # None : liste indisponible (Supervisor injoignable)
+    backups: list[BackupInfo] | None = None
+    # Le Supervisor bloque mises à jour et sauvegardes faute de place (≤ 2 Gio)
+    supervisor_free_space: bool = False
+
+    @property
+    def local_backups_bytes(self) -> int | None:
+        """Place prise sur la data par les sauvegardes locales."""
+        if self.backups is None:
+            return None
+        return sum(b.locations.get("", 0) for b in self.backups)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -81,6 +109,9 @@ class PartitionMapData:
             "hostname": self.hostname,
             "updated": self.updated,
             "version": VERSION,
+            "backups": None if self.backups is None else [asdict(b) for b in self.backups],
+            "local_backups_bytes": self.local_backups_bytes,
+            "supervisor_free_space": self.supervisor_free_space,
         }
 
 
@@ -145,6 +176,8 @@ class PartitionMapCoordinator(DataUpdateCoordinator[PartitionMapData]):
             storages=await self._async_storages(),
             hostname=self._hostname,
             updated=now.isoformat(),
+            backups=await self._async_backups(),
+            supervisor_free_space=await self._async_free_space_issue(),
         )
 
         if self.alerts is not None:
@@ -166,6 +199,23 @@ class PartitionMapCoordinator(DataUpdateCoordinator[PartitionMapData]):
             self._hostname = host.get("hostname") or self._hostname
         except SUPERVISOR_ERRORS as err:
             _LOGGER.debug("Nom d'hôte indisponible : %s", err)
+
+    async def _async_backups(self) -> list[BackupInfo] | None:
+        try:
+            raw = await async_backups(self.hass)
+        except SUPERVISOR_ERRORS as err:
+            _LOGGER.debug("Liste des sauvegardes indisponible : %s", err)
+            return None
+        backups = [BackupInfo(**b) for b in raw]
+        backups.sort(key=lambda b: b.date, reverse=True)
+        return backups
+
+    async def _async_free_space_issue(self) -> bool:
+        try:
+            return SUPERVISOR_ISSUE_FREE_SPACE in await async_supervisor_issue_types(self.hass)
+        except SUPERVISOR_ERRORS as err:
+            _LOGGER.debug("Problèmes du Supervisor indisponibles : %s", err)
+            return False
 
     async def _async_storages(self) -> dict[str, StorageUsage]:
         storages: dict[str, StorageUsage] = {}

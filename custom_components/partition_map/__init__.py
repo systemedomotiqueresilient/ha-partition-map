@@ -11,6 +11,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 import voluptuous as vol
 
 from . import hub, hub_sdr
@@ -20,6 +21,7 @@ from .const import (
     CONF_DETAIL_LEVEL,
     DEFAULT_DETAIL_LEVEL,
     DOMAIN,
+    ISSUE_SUPERVISOR_REPAIR,
     NAME,
     STATIC_URL,
 )
@@ -73,6 +75,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: PartitionMapConfigEntry
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         await hub_sdr.async_unregister_brick(hass, entry)
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_SUPERVISOR_REPAIR)
     return unloaded
 
 

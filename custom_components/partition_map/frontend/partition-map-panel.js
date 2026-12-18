@@ -36,6 +36,18 @@ const I18N = {
     updated: "Mis à jour",
     hidden_system: "{count} partitions système HAOS masquées (mode simple, réglable dans les options de l'intégration).",
     network: "Stockages réseau",
+    backups: "Sauvegardes",
+    backups_on_data: "Sur la data",
+    backups_count: "{count} sauvegardes",
+    backups_none: "Aucune sauvegarde.",
+    backups_unavailable: "Liste des sauvegardes indisponible.",
+    backup_types: { full: "complète", partial: "partielle" },
+    backup_name: "Nom",
+    backup_date: "Date",
+    backup_type: "Type",
+    backup_where: "Emplacement",
+    blocked:
+      "Le Supervisor bloque les mises à jour et les sauvegardes : il reste moins de 2 Gio libres sur la data. Voir Paramètres → Système → Réparations.",
     free: "libre",
     units_button: "Unités : {unit}",
     units_title: "Basculer entre Go (base 1000, comme Home Assistant) et Gio (base 1024, comme Proxmox)",
@@ -83,6 +95,18 @@ const I18N = {
     updated: "Updated",
     hidden_system: "{count} HAOS system partitions hidden (simple mode, change it in the integration options).",
     network: "Network storage",
+    backups: "Backups",
+    backups_on_data: "On the data partition",
+    backups_count: "{count} backups",
+    backups_none: "No backups.",
+    backups_unavailable: "Backup list unavailable.",
+    backup_types: { full: "full", partial: "partial" },
+    backup_name: "Name",
+    backup_date: "Date",
+    backup_type: "Type",
+    backup_where: "Location",
+    blocked:
+      "The Supervisor blocks updates and backups: less than 2 GiB free on the data partition. See Settings → System → Repairs.",
     free: "free",
     units_button: "Units: {unit}",
     units_title: "Switch between GB (base 1000, like Home Assistant) and GiB (base 1024, like Proxmox)",
@@ -356,8 +380,10 @@ class PartitionMapPanel extends HTMLElement {
     );
     const updated = this._data.updated ? new Date(this._data.updated).toLocaleString(this._hass.language) : "";
     root.replaceChildren(
+      this._data.supervisor_free_space ? h("div", { class: "card warn" }, `⚠ ${t.blocked}`) : null,
       ...this._data.disks.map((d) => this._disk(d)),
       this._mounts(),
+      this._backups(),
       legend,
       this._unitsNote(),
       h("div", { class: "muted" }, `${t.updated} : ${updated}`),
@@ -398,6 +424,68 @@ class PartitionMapPanel extends HTMLElement {
       );
     });
     return h("div", { class: "card" }, h("div", { class: "head" }, h("span", { class: "dev" }, t.network)), rows);
+  }
+
+  _backups() {
+    const t = this._t;
+    const backups = this._data.backups;
+    const title = h("span", { class: "dev" }, t.backups);
+    if (backups == null) {
+      return h("div", { class: "card" }, h("div", { class: "head" }, title), h("div", { class: "muted" }, t.backups_unavailable));
+    }
+    if (!backups.length) {
+      return h("div", { class: "card" }, h("div", { class: "head" }, title), h("div", { class: "muted" }, t.backups_none));
+    }
+    const where = (loc) => (loc === "" ? t.backups_on_data : loc);
+    const rows = backups.map((b) =>
+      h(
+        "tr",
+        {},
+        h("td", {}, b.name),
+        h("td", {}, new Date(b.date).toLocaleString(this._hass.language)),
+        h("td", { class: "hide-narrow" }, t.backup_types[b.type] || b.type),
+        h(
+          "td",
+          {},
+          Object.entries(b.locations).map(([loc, size], i) => [
+            i ? h("br") : null,
+            `${where(loc)} · ${this._fmt(size)}`,
+          ]),
+        ),
+      ),
+    );
+    return h(
+      "div",
+      { class: "card" },
+      h(
+        "div",
+        { class: "head" },
+        title,
+        h(
+          "span",
+          {},
+          `${t.backups_on_data}${this._lang === "fr" ? " : " : ": "}${this._fmt(this._data.local_backups_bytes ?? 0)} · `,
+          h("span", { class: "muted" }, t.backups_count.replace("{count}", backups.length)),
+        ),
+      ),
+      h(
+        "table",
+        {},
+        h(
+          "thead",
+          {},
+          h(
+            "tr",
+            {},
+            h("th", {}, t.backup_name),
+            h("th", {}, t.backup_date),
+            h("th", { class: "hide-narrow" }, t.backup_type),
+            h("th", {}, t.backup_where),
+          ),
+        ),
+        h("tbody", {}, rows),
+      ),
+    );
   }
 
   _disk(d) {

@@ -60,6 +60,9 @@
       },
       "mount_usage": {
         "name": "Occupation du stockage {name}"
+      },
+      "local_backups": {
+        "name": "Sauvegardes sur la data"
       }
     }
   },
@@ -82,6 +85,10 @@
           }
         }
       }
+    },
+    "supervisor_repair_info": {
+      "title": "Peu d'espace sur la data : à propos de « ha supervisor repair »",
+      "description": "La partition de données de Home Assistant est presque pleine : {percent} % utilisés, {free} libres. Sous 2 Gio libres, le Supervisor refuse les mises à jour et les sauvegardes.\n\n**Avant toute chose**, libère de la place sans risque : supprime d'anciennes sauvegardes stockées sur la data (elles occupent {backups}), ou déplace-les vers un stockage réseau, depuis Paramètres → Système → Sauvegardes.\n\n**Si cela ne suffit pas**, la commande `ha supervisor repair`, lancée dans le terminal (application « Terminal & SSH »), peut libérer de la place. Ce qu'elle fait, d'après le code du Supervisor :\n- elle supprime les conteneurs, les images, le cache de construction et les volumes Docker inutilisés, dont les anciennes versions de Home Assistant et des applications ;\n- puis elle réinstalle les images manquantes, ce qui peut télécharger plusieurs centaines de Mo.\n\n⚠️ **Avertissement** : cette commande agit sur le système. Lance-la à tes risques et périls, de préférence après une sauvegarde récente sur un autre emplacement. Système Domotique Résilient ne peut être tenu responsable d'une perte de données ou d'une panne qui en résulterait.\n\nPartition Map ne lance jamais cette commande : elle l'explique seulement. Cette réparation disparaît d'elle-même quand l'espace libre redevient suffisant."
     }
   }
 }

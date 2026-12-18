@@ -29,3 +29,37 @@ jobs:
       - run: pip install -r requirements_test.txt
       - run: ruff check custom_components/ tests/
       - run: pytest --cov --cov-fail-under=50
+
+  # Règle SDR « Dépôt GitHub » : description et topics présents (lecture seule)
+  repo-metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Description et topics du dépôt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          meta=$(gh api "repos/${GITHUB_REPOSITORY}")
+          desc=$(echo "$meta" | jq -r '.description // ""')
+          topics=$(echo "$meta" | jq -r '.topics | join(" ")')
+          echo "Description : $desc"
+          echo "Topics : $topics"
+          test -n "$desc" || { echo "::error::Description du dépôt absente"; exit 1; }
+          for t in home-assistant hacs; do
+            echo " $topics " | grep -q " $t " || { echo "::error::Topic $t absent"; exit 1; }
+          done
+
+  # Règle SDR « Dépôt GitHub » : un zip de l'intégration à chaque push sur main,
+  # gardé comme artefact du run pour tester avant une release
+  build-zip:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire partition_map.zip
+        run: |
+          cd custom_components/partition_map
+          zip -r "${GITHUB_WORKSPACE}/partition_map.zip" . -x "__pycache__/*"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: partition_map
+          path: partition_map.zip

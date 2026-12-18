@@ -2,6 +2,21 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.8.0] - 2026-12-18
+
+Première version après l'entrée au catalogue du Marketplace (18 décembre 2026, PR hacs/default #16299).
+
+### Ajouté
+- **Sauvegardes** : le panneau liste les sauvegardes du Supervisor (nom, date, type, taille par emplacement : la data ou un stockage réseau). Nouveau capteur « Sauvegardes sur la data » : place prise sur la partition de données, nombre de sauvegardes locales et totales, date de la plus récente. Lecture seule, par la bibliothèque officielle `aiohasupervisor`.
+- **Blocage du Supervisor faute de place** : Partition Map lit le problème « free_space » du Supervisor (2 Gio libres ou moins sur la data : mises à jour et sauvegardes refusées) et l'affiche en tête du panneau et sur la carte du Hub SDR, en priorité.
+- **Réparation explicative « ha supervisor repair »**, réservée aux administrateurs : quand la data atteint le seuil critique ou que le Supervisor bloque, elle propose d'abord de supprimer d'anciennes sauvegardes locales, puis explique ce que fait la commande, avec un avertissement (à vos risques et périls). Partition Map ne lance jamais la commande. La réparation disparaît d'elle-même, et à la suppression ou au déchargement de l'intégration.
+- README : sections Sauvegardes, « Quand la data est presque pleine » et Désinstallation ; lien vers la fiche du site SDR.
+- Workflow de validation : contrôle de la description et des topics du dépôt, zip de l'intégration à chaque push sur main (artefact du run).
+
+### Modifié
+- Le lien « Fiche de l'intégration » du Hub SDR mène à la page de Partition Map sur le site SDR.
+- README : plus d'installation « par un lien » : Partition Map est au catalogue.
+
 ## [0.7.5] - 2026-12-18
 
 Corrections demandées par la revue du catalogue sur une autre intégration SDR (PR hacs/default #15482), appliquées avant la revue de Partition Map. Aucune nouvelle fonction.

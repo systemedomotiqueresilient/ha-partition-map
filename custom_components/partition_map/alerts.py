@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 
 from .admin_phone import CONF_ADMIN_NOTIFY_TARGET, async_notify_admin
@@ -24,6 +25,7 @@ from .const import (
     DEFAULT_WARNING_THRESHOLD,
     DOMAIN,
     HYSTERESIS,
+    ISSUE_SUPERVISOR_REPAIR,
     STORAGE_DATA,
 )
 
@@ -124,6 +126,7 @@ class AlertManager:
 
     async def async_remove(self) -> None:
         await self._store.async_remove()
+        ir.async_delete_issue(self.hass, DOMAIN, ISSUE_SUPERVISOR_REPAIR)
 
     @property
     def _texts(self) -> dict[str, Any]:
@@ -147,6 +150,8 @@ class AlertManager:
                 self.levels[sid] = level
                 changed = True
 
+        self._update_repair_issue(data)
+
         orphans = {p.device: p.size for d in data.disks for p in d.orphans}
         if set(orphans) - self.orphans_notified:
             await self._async_notify_orphans(data, orphans)
@@ -158,6 +163,39 @@ class AlertManager:
             await self._store.async_save(
                 {"levels": self.levels, "orphans_notified": sorted(self.orphans_notified)}
             )
+
+    def _update_repair_issue(self, data: PartitionMapData) -> None:
+        """Réparation explicative sur « ha supervisor repair ».
+
+        Créée quand la data est au niveau critique ou que le Supervisor bloque
+        mises à jour et sauvegardes faute de place ; retirée sinon. Elle explique
+        seulement : Partition Map ne lance jamais la commande (lecture seule).
+        """
+        needed = self.levels.get(STORAGE_DATA) == LEVEL_CRITICAL or data.supervisor_free_space
+        if not needed:
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_SUPERVISOR_REPAIR)
+            return
+        t = self._texts
+        storage = data.storages.get(STORAGE_DATA)
+        local_backups = data.local_backups_bytes
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            ISSUE_SUPERVISOR_REPAIR,
+            is_fixable=False,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_SUPERVISOR_REPAIR,
+            translation_placeholders={
+                "free": format_bytes(storage.free_bytes, t["units"], t["decimal"])
+                if storage
+                else "?",
+                "percent": format_number(storage.percent or 0, 1, t["decimal"]) if storage else "?",
+                "backups": format_bytes(local_backups, t["units"], t["decimal"])
+                if local_backups is not None
+                else "?",
+            },
+        )
 
     @staticmethod
     def _notification_id(sid: str) -> str:

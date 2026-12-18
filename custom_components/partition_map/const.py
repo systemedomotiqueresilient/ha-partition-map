@@ -5,7 +5,7 @@ from typing import Final
 
 DOMAIN: Final = "partition_map"
 NAME: Final = "Partition Map"
-VERSION: Final = "0.7.5"
+VERSION: Final = "0.8.0"
 
 # L'occupation est relue souvent, la table des partitions rarement.
 UPDATE_INTERVAL: Final = timedelta(minutes=5)
@@ -36,3 +36,11 @@ HYSTERESIS: Final = 2  # points de % sous le seuil pour réarmer une alerte
 STORAGE_DATA: Final = "data"
 
 ALERT_STORE_VERSION: Final = 1
+
+# Réparation explicative « ha supervisor repair » (data critique ou blocage du Supervisor)
+ISSUE_SUPERVISOR_REPAIR = "supervisor_repair_info"
+# Type du problème du Supervisor quand il reste 2 Gio libres ou moins sur la data
+SUPERVISOR_ISSUE_FREE_SPACE = "free_space"
+
+# Page de Partition Map sur le site SDR (lien « Fiche de l'intégration » du Hub)
+SITE_URL = "https://www.systemedomotiqueresilient.fr/integrations/partition-map/"

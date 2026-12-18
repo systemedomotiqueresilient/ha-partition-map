@@ -1,11 +1,11 @@
-"""Capteurs : téléphone admin (convention commune) et occupation des stockages."""
+"""Capteurs : téléphone admin (convention commune), occupation des stockages, sauvegardes."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
-from homeassistant.const import PERCENTAGE, EntityCategory
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfInformation
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -34,6 +34,7 @@ async def async_setup_entry(
     entities: list[SensorEntity] = [AdminNotifyTargetSensor(entry)]
     # Les montages ajoutés plus tard apparaissent au prochain rechargement.
     entities.extend(StorageUsageSensor(coordinator, sid) for sid in coordinator.data.storages)
+    entities.append(LocalBackupsSensor(coordinator))
     async_add_entities(entities)
 
 
@@ -104,4 +105,40 @@ class StorageUsageSensor(CoordinatorEntity[PartitionMapCoordinator], SensorEntit
             "free_bytes": storage.free_bytes,
             "kind": storage.kind,
             "mount_type": storage.mount_type,
+        }
+
+
+class LocalBackupsSensor(CoordinatorEntity[PartitionMapCoordinator], SensorEntity):
+    """Place prise sur la partition de données par les sauvegardes locales."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "local_backups"
+    _attr_device_class = SensorDeviceClass.DATA_SIZE
+    _attr_native_unit_of_measurement = UnitOfInformation.BYTES
+    _attr_suggested_unit_of_measurement = UnitOfInformation.GIGABYTES
+    _attr_suggested_display_precision = 2
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator: PartitionMapCoordinator) -> None:
+        super().__init__(coordinator)
+        entry_id = coordinator.config_entry.entry_id
+        self._attr_unique_id = f"{entry_id}_local_backups"
+        self._attr_device_info = device_info(entry_id)
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data.backups is not None
+
+    @property
+    def native_value(self) -> int | None:
+        return self.coordinator.data.local_backups_bytes
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        backups = self.coordinator.data.backups or []
+        local = [b for b in backups if "" in b.locations]
+        return {
+            "local_count": len(local),
+            "total_count": len(backups),
+            "latest_local": local[0].date if local else None,
         }

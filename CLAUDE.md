@@ -54,12 +54,25 @@ Endpoints utilisés : `/host/info`, `/host/disks/default/usage` et `/mounts` par
 - Version minimale de HA : **2026.12** pour Partition Map (décision de Mathieu du 2026-12-18, au-dessus du plancher commun SDR 2026.3) : c'est la première version qui fournit le client passthrough sans passer par `hass.data`. `hacs.json` et `tools/iqs_check.py` (copie de ha-sdr 1.1.0, empreinte dans `tests/test_quality_scale.py`). Pas de repli pour les versions plus anciennes ; README sans section HACS.
 - Tests : `requirements_test.txt` installe HA 2026.2.3 (dernière version pour Python 3.13) ; `tests/conftest.py` fournit les deux noms apparus depuis (`UpdateFailedUnreachable`, `get_supervisor_passthrough_client`). Vérifier aussi le chargement sur une instance HA à jour avant chaque release.
 - Flows : toujours `async_show_form`, `async_create_entry`, `async_abort` ; jamais un type en simple chaîne (TypeError depuis HA 2026.12).
-- Gel : tant que Partition Map n'est pas au catalogue du Marketplace, seulement des travaux d'alignement, pas de nouvelle fonction.
+- Statut : **au catalogue du Marketplace** depuis le 2026-12-18 (PR hacs/default #16299). Nom et domaine figés.
+- Lecture seule : Partition Map ne modifie rien (disques, sauvegardes, Supervisor). La réparation `supervisor_repair_info` explique `ha supervisor repair` sans jamais la lancer.
+- Aucun accès disque sur la boucle principale (`Path.resolve()`, `exists()`, `os.path.isdir()`… compris) : tout passe par le Supervisor ou `hass.async_add_executor_job`.
+- CHANGELOG au format Keep a Changelog 1.1.0 (phrase d'en-tête commune, rubriques Ajouté / Modifié / Obsolète / Supprimé / Corrigé / Sécurité), SemVer.
+- Dépôt GitHub : description en anglais, topics `home-assistant` et `hacs` au minimum (contrôlés par le job `repo-metadata`), zip de l'intégration à chaque push sur main (job `build-zip`).
 - Version cohérente partout : `VERSION`, `manifest.json`, `const.py` (`VERSION`), `pyproject.toml`, README, CHANGELOG.
 - Panneau : DOM construit élément par élément (`h()`), données en `textContent` uniquement, **jamais `innerHTML`** (un test le vérifie).
 - **Jamais de rechargement de page sans action de l'utilisateur** (revue du catalogue, PR #15482) : le panneau n'a plus de mécanisme de version propre, le socle hub_sdr s'en charge ; un test interdit `location.reload`, `sessionStorage` et `PANEL_VERSION` dans le panneau.
 - Revue du catalogue (note 00, « Leçons de la revue ») : pas d'`allowlist_external_dirs`, pas de données internes d'une autre intégration (`hass.data` d'une autre intégration, signaux), imports limités au `__all__` de la version courante de HA.
 - Toute évolution de `entry.data` : incrémenter `MINOR_VERSION` du config flow et compléter `async_migrate_entry`.
+
+## Liste de fin de version (obligatoire, note 00)
+Une version n'est terminée que lorsque tout est fait, dans le même tour de travail que le code :
+1. CHANGELOG et versions cohérents partout (`VERSION`, manifest, `const.py`, `pyproject.toml`, badge du README).
+2. Fiche Notion « Fiche intégration — Partition Map » (dossier Intégration_SDR) : version couverte, statut, HA minimum, installation, date, journal des versions.
+3. Fichier `partition-map.md` remis à Mathieu pour le site (modèle de la note 25, règles de la note 26).
+4. Ligne de Partition Map dans la page Notion « Suivi des intégrations SDR au Marketplace ».
+5. Entrée dans la note 02 (version, commit, points 2 à 4 faits ou impossibles).
+6. Bundle avec HEAD et la branche, identité `systemedomotiqueresilient <317274367+systemedomotiqueresilient@users.noreply.github.com>` sur tous les commits.
 
 ## Vérifications avant livraison
 ```bash

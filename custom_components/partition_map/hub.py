@@ -22,6 +22,7 @@ from .const import (
     PANEL_COMPONENT,
     PANEL_ICON,
     PANEL_URL_PATH,
+    SITE_URL,
     STATIC_URL,
     STORAGE_DATA,
     VERSION,
@@ -32,6 +33,7 @@ WS_STATUS = f"{DOMAIN}/hub_status"
 
 STATUS_TEXTS = {
     "fr": {
+        "blocked": "Mises à jour et sauvegardes bloquées par le Supervisor : moins de 2 Gio libres",
         "critical": "Stockage critique",
         "warning": "Stockage presque plein",
         "orphan": "Partition orpheline : {size} récupérables",
@@ -40,6 +42,7 @@ STATUS_TEXTS = {
         "loading": "Lecture des disques en cours",
     },
     "en": {
+        "blocked": "Updates and backups blocked by the Supervisor: less than 2 GiB free",
         "critical": "Storage critical",
         "warning": "Storage almost full",
         "orphan": "Orphan partition: {size} to reclaim",
@@ -67,6 +70,9 @@ def descriptor() -> dict[str, Any]:
         "status_command": WS_STATUS,
         "api": "partition_map_api v1",
         "version": VERSION,
+        # Lien « Fiche de l'intégration » : page du site SDR (décision du 2026-12-14 ;
+        # la clé garde son nom jusqu'au socle 0.4.0)
+        "substack_url": SITE_URL,
     }
 
 
@@ -78,8 +84,8 @@ async def async_register(hass: HomeAssistant, entry: ConfigEntry) -> None:
 def hub_status(hass: HomeAssistant, entry: ConfigEntry | None) -> dict[str, str]:
     """État affiché sur la carte de Partition Map dans la vue d'ensemble du hub.
 
-    Priorité : stockage critique, puis presque plein, puis partition orpheline,
-    sinon l'occupation de la partition de données.
+    Priorité : blocage du Supervisor faute de place, stockage critique, puis
+    presque plein, puis partition orpheline, sinon l'occupation de la data.
     """
     lang = "fr" if str(hass.config.language or "").lower().startswith("fr") else "en"
     s = STATUS_TEXTS[lang]
@@ -88,6 +94,9 @@ def hub_status(hass: HomeAssistant, entry: ConfigEntry | None) -> dict[str, str]
     data = getattr(coordinator, "data", None)
     if data is None:
         return {"state": "todo", "text": s["loading"]}
+
+    if data.supervisor_free_space:
+        return {"state": "error", "text": s["blocked"]}
 
     alerts = coordinator.alerts
     levels = alerts.levels if alerts else {}

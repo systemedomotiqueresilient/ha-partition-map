@@ -60,6 +60,9 @@
       },
       "mount_usage": {
         "name": "Storage usage {name}"
+      },
+      "local_backups": {
+        "name": "Backups on the data partition"
       }
     }
   },
@@ -82,6 +85,10 @@
           }
         }
       }
+    },
+    "supervisor_repair_info": {
+      "title": "Low space on the data partition: about “ha supervisor repair”",
+      "description": "The Home Assistant data partition is almost full: {percent}% used, {free} free. Below 2 GiB free, the Supervisor refuses updates and backups.\n\n**First**, free some space safely: delete old backups stored on the data partition (they take {backups}), or move them to network storage, from Settings → System → Backups.\n\n**If that is not enough**, the `ha supervisor repair` command, run in the terminal (“Terminal & SSH” app), can free space. What it does, according to the Supervisor code:\n- it removes unused Docker containers, images, build cache and volumes, including old versions of Home Assistant and of the apps;\n- then it reinstalls missing images, which can download several hundred MB.\n\n⚠️ **Warning**: this command acts on the system. Run it at your own risk, preferably after a recent backup stored elsewhere. Système Domotique Résilient cannot be held liable for any data loss or failure resulting from it.\n\nPartition Map never runs this command: it only explains it. This repair goes away by itself once there is enough free space again."
     }
   }
 }

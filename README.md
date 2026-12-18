@@ -3,10 +3,12 @@
 # Partition Map
 
 <!-- ha-marketplace:exclude-start -->
-![Version](https://img.shields.io/badge/version-0.7.5-blue)
+![Version](https://img.shields.io/badge/version-0.8.0-blue)
 <!-- ha-marketplace:exclude-end -->
 
 Vue façon GParted des disques et partitions de Home Assistant OS : partitions orphelines, espace non alloué, slots A/B, sur un seul écran.
+
+Fiche de l'intégration sur le site SDR : <https://www.systemedomotiqueresilient.fr/integrations/partition-map/>
 
 La carte « Stockage » de Home Assistant ne montre que la partition de données active. Après un « Déplacer le disque de données », l'ancienne partition reste sur le disque de démarrage, non montée, et l'espace ajouté en agrandissant un disque virtuel peut rester non alloué. Rien de tout ça n'apparaît dans l'interface. Partition Map l'affiche.
 
@@ -32,6 +34,16 @@ Partition Map surveille l'occupation de la partition data active et, si l'option
 - les niveaux sont mémorisés : un redémarrage de Home Assistant ne renvoie pas la même alerte ;
 - une notification persistante dans tous les cas, plus le **téléphone admin** s'il est défini. Le titre contient le nom d'hôte, par exemple `⚠️ HAOS-Proxmox-LENOVO - Stockage presque plein`. Le tag `partition_map_<stockage>` fait remplacer la notification précédente sur le téléphone ;
 - une alerte unique quand une partition orpheline apparaît.
+
+## Sauvegardes
+
+Le panneau liste les sauvegardes connues du Supervisor : nom, date, type (complète ou partielle) et taille sur chaque emplacement (la data ou un stockage réseau). Un capteur **Sauvegardes sur la data** donne la place qu'elles prennent sur la partition de données, avec en attributs le nombre de sauvegardes locales, le nombre total et la date de la plus récente sur la data. Rien n'est supprimé ni déplacé : la gestion des sauvegardes reste dans Paramètres → Système → Sauvegardes.
+
+## Quand la data est presque pleine
+
+Sous 2 Gio libres sur la data, le Supervisor refuse les mises à jour et les sauvegardes. Partition Map lit ce blocage (problème « free_space » du Supervisor) et l'affiche en tête du panneau et sur la carte du Hub SDR.
+
+Quand la data atteint le seuil critique, ou quand le Supervisor bloque, une **réparation explicative** apparaît dans Paramètres → Système → Réparations (administrateurs). Elle propose d'abord de libérer de la place sans risque (anciennes sauvegardes stockées sur la data), puis explique ce que ferait la commande `ha supervisor repair` : suppression des conteneurs, images, cache et volumes Docker inutilisés, puis réinstallation des images manquantes. Avec un avertissement : la commande agit sur le système, à lancer à vos risques et périls, de préférence après une sauvegarde stockée ailleurs ; Système Domotique Résilient ne peut être tenu responsable d'une perte de données ou d'une panne qui en résulterait. **Partition Map ne lance jamais cette commande** : elle reste en lecture seule. La réparation disparaît d'elle-même quand l'espace redevient suffisant.
 
 ## Téléphone admin (convention commune)
 
@@ -61,7 +73,6 @@ Partition Map est **en lecture seule** : aucune action sur les disques.
 ### Marketplace
 
 1. Paramètres → Marketplace → recherche **Partition Map**.
-   Tant que l'intégration n'est pas au catalogue : « Ajouter grâce à un lien » (en haut à droite) → `https://github.com/systemedomotiqueresilient/ha-partition-map` → Ajouter (il faut avoir connecté un compte GitHub au Marketplace).
 2. Installe **Partition Map** : la page d'ajout de l'intégration s'ouvre ensuite.
 
 ### Manuelle
@@ -75,6 +86,11 @@ Le panneau **Partition Map** apparaît dans la barre latérale (administrateurs 
 
 Partition Map fait partie des intégrations SDR (Système Domotique Résilient). Seule, elle garde son entrée « Partition Map » dans le menu. Si une autre intégration SDR est installée, une réparation propose de les regrouper sous une seule entrée « Hub SDR » : chaque intégration y garde sa page, avec une vue d'ensemble de leur état. Rien ne change sans votre accord, et l'adresse `/partition-map` reste valable.
 
+## Désinstallation
+
+1. Paramètres → Appareils et services → Partition Map → ⋮ → **Supprimer**. Les capteurs, la réparation explicative et l'état mémorisé des alertes sont retirés.
+2. Paramètres → Marketplace → Partition Map → ⋮ → **Désinstaller** (le Marketplace propose aussi « Supprimer et désinstaller » en une étape), puis redémarre Home Assistant si une réparation le demande.
+
 ## Fonctionnement
 
 L'intégration lit le Supervisor, en lecture seule : l'occupation toutes les 5 minutes, la table des partitions toutes les 30 minutes ou à la demande avec le bouton « Actualiser ».
@@ -84,6 +100,8 @@ Par la bibliothèque officielle `aiohasupervisor` (client public de l'intégrati
 - `/host/disks/default/usage` : occupation de la partition de données active.
 - `/mounts` : liste des stockages réseau.
 - `/host/info` : nom d'hôte affiché dans les alertes.
+- `/backups` : liste des sauvegardes et taille par emplacement.
+- `/resolution/info` : problèmes signalés par le Supervisor, dont « free_space ».
 
 Par le client « passthrough » de l'intégration `hassio` (voir l'encadré) :
 
