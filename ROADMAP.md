@@ -12,6 +12,8 @@
 - 0.7.1 : socle hub_sdr 0.1.4 (cohabitation avec une copie plus ancienne du socle).
 - 0.7.2 : alignement sur les règles de publication de HA (plancher 2026.3, plus de strings.json, README Marketplace et HACS).
 - 0.7.3 : lectures du Supervisor par la bibliothèque officielle aiohasupervisor ; exception limitée à /hardware/info et à l'occupation des montages.
+- 0.7.4 : correctif de chargement (import de HassioAPIError).
+- 0.7.5 : socle hub_sdr 0.3.2, plus aucun rechargement automatique de la page.
 
 ## Prochaines étapes
 - [ ] Hub SDR : tester la 0.7.0 sur l'instance de test (RPi 4), puis en production ; renseigner la fiche Substack de Partition Map (`substack_url`) quand elle existera.

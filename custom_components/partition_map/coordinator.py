@@ -9,12 +9,11 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-
-try:  # HA 2026.12 et plus : un Supervisor injoignable est journalisé une fois, en INFO
-    from homeassistant.helpers.update_coordinator import UpdateFailedUnreachable
-except ImportError:  # HA 2026.3 à 2026.11
-    UpdateFailedUnreachable = UpdateFailed
+from homeassistant.helpers.update_coordinator import (
+    DataUpdateCoordinator,
+    UpdateFailed,
+    UpdateFailedUnreachable,
+)
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -81,7 +80,7 @@ class PartitionMapData:
             },
             "hostname": self.hostname,
             "updated": self.updated,
-            "version": VERSION,  # comparé à PANEL_VERSION par le panneau
+            "version": VERSION,
         }
 
 

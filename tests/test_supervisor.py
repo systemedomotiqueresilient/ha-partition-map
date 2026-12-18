@@ -31,6 +31,8 @@ def test_passthrough_limited_to_exception() -> None:
         assert "get_supervisor_passthrough_client" not in source, path.name
         assert 'hass.data["hassio"]' not in source, path.name
     assert calls == PASSTHROUGH_ALLOWED
+    # Jamais de donnée interne d'une autre intégration (revue du catalogue)
+    assert 'hass.data["hassio"]' not in (PACKAGE / "supervisor.py").read_text(encoding="utf-8")
 
 
 async def test_passthrough_unwraps_data(hass: HomeAssistant) -> None:
@@ -40,12 +42,6 @@ async def test_passthrough_unwraps_data(hass: HomeAssistant) -> None:
     with patch.object(supervisor, "get_supervisor_passthrough_client", return_value=client):
         assert await supervisor.async_supervisor_get(hass, "/hardware/info") == {"devices": []}
     client.send_command.assert_awaited_once_with("/hardware/info", method="get", timeout=10)
-
-
-async def test_passthrough_fallback_older_core(hass: HomeAssistant) -> None:
-    hass.data["hassio"] = SimpleNamespace(send_command=AsyncMock(return_value={"x": 1}))
-    with patch.object(supervisor, "get_supervisor_passthrough_client", None):
-        assert await supervisor.async_supervisor_get(hass, "/hardware/info") == {"x": 1}
 
 
 async def test_mounts_unavailable_keeps_data(hass: HomeAssistant, supervisor, ha_deps) -> None:

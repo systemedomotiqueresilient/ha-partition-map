@@ -34,7 +34,6 @@ const I18N = {
     orphan_warning: "Espace mort",
     unalloc_warning: "Espace non alloué",
     updated: "Mis à jour",
-    outdated: "Partition Map a été mise à jour ({version}). Recharge la page (Ctrl+F5) pour afficher le nouveau panneau.",
     hidden_system: "{count} partitions système HAOS masquées (mode simple, réglable dans les options de l'intégration).",
     network: "Stockages réseau",
     free: "libre",
@@ -82,7 +81,6 @@ const I18N = {
     orphan_warning: "Dead space",
     unalloc_warning: "Unallocated space",
     updated: "Updated",
-    outdated: "Partition Map was updated ({version}). Reload the page (Ctrl+F5) to get the new panel.",
     hidden_system: "{count} HAOS system partitions hidden (simple mode, change it in the integration options).",
     network: "Network storage",
     free: "free",
@@ -116,9 +114,7 @@ const UNITS = {
   en: { dec: ["B", "kB", "MB", "GB", "TB"], bin: ["B", "KiB", "MiB", "GiB", "TiB"] },
 };
 const UNITS_KEY = "partition_map_units";
-// Doit être égal à la version de l'intégration (manifest.json) : vérifié par les tests.
-const PANEL_VERSION = "0.7.4";
-const RELOAD_KEY = "partition_map_reloaded_for";
+
 // Mode « simple » : rôles masqués dans le tableau (la barre reste complète)
 const SYSTEM_ROLES = new Set(["boot", "kernel", "system", "bootstate", "overlay"]);
 
@@ -141,8 +137,70 @@ const fmt = (bytes, binary = false, lang = "en") => {
   return `${num(n, n < 10 && i > 0 ? 2 : n < 100 && i > 0 ? 1 : 0, lang)} ${units[i]}`;
 };
 
-const esc = (s) =>
-  String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+// Construction du DOM élément par élément : les données passent uniquement par
+// textContent et les propriétés de style, jamais par innerHTML (règle du Hub SDR).
+// h("div", { class: "card", style: { flex: 1 }, title: "…" }, enfant, "texte", …)
+const h = (tag, props = {}, ...children) => {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value == null || value === false) continue;
+    if (key === "class") el.className = value;
+    else if (key === "style") for (const [k, v] of Object.entries(value)) el.style.setProperty(k, String(v));
+    else if (key === "title") el.title = String(value);
+    else el.setAttribute(key, String(value));
+  }
+  for (const child of children.flat(Infinity)) {
+    if (child == null || child === false || child === "") continue;
+    el.append(child instanceof Node ? child : String(child));
+  }
+  return el;
+};
+
+const STYLE = `
+  :host { display:block; background:var(--primary-background-color); min-height:100vh; color:var(--primary-text-color); }
+  :host([embedded]) { min-height:0; background:transparent; }
+  .toolbar.embedded { background:transparent; color:var(--primary-text-color); height:auto;
+    padding:16px 16px 0; max-width:1100px; margin:0 auto; justify-content:flex-end; box-sizing:border-box; }
+  .toolbar { display:flex; align-items:center; gap:8px; height:56px; padding:0 12px;
+    background:var(--app-header-background-color); color:var(--app-header-text-color, white);
+    font-size:20px; }
+  .toolbar .title { flex:1; }
+  .toolbar button { background:transparent; border:1px solid currentColor; color:inherit;
+    border-radius:4px; padding:6px 12px; cursor:pointer; font-size:14px; }
+  .content { max-width:1100px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:16px; }
+  .card { background:var(--card-background-color); border-radius:var(--ha-card-border-radius, 12px);
+    border:1px solid var(--divider-color); padding:16px; }
+  .head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .head .dev { font-size:18px; font-weight:500; }
+  .muted { color:var(--secondary-text-color); font-size:13px; }
+  .badge { font-size:12px; padding:2px 8px; border-radius:10px; margin-left:6px;
+    background:var(--secondary-background-color); color:var(--secondary-text-color); }
+  .bar { display:flex; height:44px; border-radius:6px; overflow:hidden; gap:2px;
+    background:var(--divider-color); padding:2px; }
+  .seg { position:relative; min-width:8px; border-radius:3px; overflow:hidden; cursor:default;
+    display:flex; align-items:center; padding:0 6px; font-size:12px; color:#fff; white-space:nowrap; }
+  .seg .fill { position:absolute; inset:0 auto 0 0; background:rgba(0,0,0,.28); }
+  .seg span { position:relative; overflow:hidden; text-overflow:ellipsis; }
+  .seg.orphan { background-image:repeating-linear-gradient(45deg, rgba(255,255,255,.25) 0 6px, transparent 6px 12px); }
+  .seg.gap { background:var(--card-background-color); color:var(--secondary-text-color);
+    border:1px dashed var(--secondary-text-color); }
+  .warn { margin-top:10px; font-size:13px; color:var(--error-color); }
+  .warn.soft { color:var(--warning-color); }
+  table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--divider-color); vertical-align:top; }
+  th { color:var(--secondary-text-color); font-weight:500; }
+  td.num, th.num { text-align:right; white-space:nowrap; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:-1px; }
+  .dot.gap { background:transparent; border:1px dashed var(--secondary-text-color); box-sizing:border-box; }
+  .legend { display:flex; flex-wrap:wrap; gap:12px; font-size:12px; color:var(--secondary-text-color); }
+  .note { line-height:1.5; max-width:900px; }
+  .mount { margin-top:12px; }
+  .mount .head { margin-bottom:6px; }
+  .hidden-note { margin-top:8px; }
+  @media (max-width: 700px) { .hide-narrow { display:none; } }
+`;
+
+const roleColor = (role) => ROLE_COLORS[role] || ROLE_COLORS.other;
 
 class PartitionMapPanel extends HTMLElement {
   constructor() {
@@ -187,8 +245,7 @@ class PartitionMapPanel extends HTMLElement {
   }
 
   _updateUnitsButton() {
-    const btn = this.shadowRoot.getElementById("units");
-    if (btn) btn.textContent = this._t.units_button.replace("{unit}", this._unitLabel());
+    if (this._unitsButton) this._unitsButton.textContent = this._t.units_button.replace("{unit}", this._unitLabel());
   }
 
   set hass(hass) {
@@ -238,7 +295,6 @@ class PartitionMapPanel extends HTMLElement {
         type: "partition_map/layout",
         refresh,
       });
-      if (this._reloadIfOutdated(this._data.version)) return;
     } catch (err) {
       this._error = err?.message || String(err);
     }
@@ -246,150 +302,102 @@ class PartitionMapPanel extends HTMLElement {
     this._renderContent();
   }
 
-  // Après une mise à jour, le navigateur garde l'ancien module JS : l'élément
-  // personnalisé ne peut pas être redéfini et ?v= ne suffit pas. On recharge
-  // la page une seule fois par version, sinon on affiche un bandeau.
-  _reloadIfOutdated(version) {
-    this._outdated = Boolean(version) && version !== PANEL_VERSION;
-    if (!this._outdated) return false;
-    try {
-      if (window.sessionStorage.getItem(RELOAD_KEY) !== version) {
-        window.sessionStorage.setItem(RELOAD_KEY, version);
-        window.location.reload();
-        return true;
-      }
-    } catch (err) {
-      // stockage de session indisponible : bandeau seulement
-    }
-    return false;
-  }
-
   _renderShell() {
     const t = this._t;
-    this.shadowRoot.innerHTML = `
-      <style>
-        :host { display:block; background:var(--primary-background-color); min-height:100vh; color:var(--primary-text-color); }
-        :host([embedded]) { min-height:0; background:transparent; }
-        .toolbar.embedded { background:transparent; color:var(--primary-text-color); height:auto;
-          padding:16px 16px 0; max-width:1100px; margin:0 auto; justify-content:flex-end; box-sizing:border-box; }
-        .toolbar { display:flex; align-items:center; gap:8px; height:56px; padding:0 12px;
-          background:var(--app-header-background-color); color:var(--app-header-text-color, white);
-          font-size:20px; }
-        .toolbar .title { flex:1; }
-        .toolbar button { background:transparent; border:1px solid currentColor; color:inherit;
-          border-radius:4px; padding:6px 12px; cursor:pointer; font-size:14px; }
-        .content { max-width:1100px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:16px; }
-        .card { background:var(--card-background-color); border-radius:var(--ha-card-border-radius, 12px);
-          border:1px solid var(--divider-color); padding:16px; }
-        .head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
-        .head .dev { font-size:18px; font-weight:500; }
-        .muted { color:var(--secondary-text-color); font-size:13px; }
-        .badge { font-size:12px; padding:2px 8px; border-radius:10px; margin-left:6px;
-          background:var(--secondary-background-color); color:var(--secondary-text-color); }
-        .bar { display:flex; height:44px; border-radius:6px; overflow:hidden; gap:2px;
-          background:var(--divider-color); padding:2px; }
-        .seg { position:relative; min-width:8px; border-radius:3px; overflow:hidden; cursor:default;
-          display:flex; align-items:center; padding:0 6px; font-size:12px; color:#fff; white-space:nowrap; }
-        .seg .fill { position:absolute; inset:0 auto 0 0; background:rgba(0,0,0,.28); }
-        .seg span { position:relative; overflow:hidden; text-overflow:ellipsis; }
-        .seg.orphan { background-image:repeating-linear-gradient(45deg, rgba(255,255,255,.25) 0 6px, transparent 6px 12px); }
-        .seg.gap { background:var(--card-background-color); color:var(--secondary-text-color);
-          border:1px dashed var(--secondary-text-color); }
-        .warn { margin-top:10px; font-size:13px; color:var(--error-color); }
-        .warn.soft { color:var(--warning-color); }
-        table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
-        th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--divider-color); vertical-align:top; }
-        th { color:var(--secondary-text-color); font-weight:500; }
-        td.num { text-align:right; white-space:nowrap; }
-        .dot { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:-1px; }
-        .legend { display:flex; flex-wrap:wrap; gap:12px; font-size:12px; color:var(--secondary-text-color); }
-        .note { line-height:1.5; max-width:900px; }
-        @media (max-width: 700px) { .hide-narrow { display:none; } }
-      </style>
-      <div class="toolbar${this._embedded ? " embedded" : ""}">
-        ${this._embedded ? "" : `<span class="menu"></span>
-        <span class="title">${esc(t.title)}</span>`}
-        <button id="units" title="${esc(t.units_title)}"></button>
-        <button id="refresh">${esc(t.refresh)}</button>
-      </div>
-      <div class="content" id="content"></div>
-    `;
-    this.toggleAttribute("embedded", this._embedded);
+    this._unitsButton = h("button", { title: t.units_title });
+    this._unitsButton.addEventListener("click", () => this._toggleUnits());
+    const refresh = h("button", {}, t.refresh);
+    refresh.addEventListener("click", () => this._load(true));
+
+    const toolbar = h("div", { class: this._embedded ? "toolbar embedded" : "toolbar" });
     if (this._embedded) {
       this._menu = null;
     } else {
       this._menu = document.createElement("ha-menu-button");
       this._menu.hass = this._hass;
       this._menu.narrow = this._narrow;
-      this.shadowRoot.querySelector(".menu").appendChild(this._menu);
+      toolbar.append(h("span", { class: "menu" }, this._menu), h("span", { class: "title" }, t.title));
     }
-    this.shadowRoot.getElementById("refresh").addEventListener("click", () => this._load(true));
-    this.shadowRoot.getElementById("units").addEventListener("click", () => this._toggleUnits());
+    toolbar.append(this._unitsButton, refresh);
+
+    this._content = h("div", { class: "content" });
+    this.shadowRoot.replaceChildren(h("style", {}, STYLE), toolbar, this._content);
+    this.toggleAttribute("embedded", this._embedded);
     this._updateUnitsButton();
   }
 
   _renderContent() {
-    const root = this.shadowRoot.getElementById("content");
+    const root = this._content;
     if (!root) return;
     const t = this._t;
     if (this._loading && !this._data) {
-      root.innerHTML = `<div class="card muted">${esc(t.loading)}</div>`;
+      root.replaceChildren(h("div", { class: "card muted" }, t.loading));
       return;
     }
     if (this._error) {
-      root.innerHTML = `<div class="card warn">${esc(t.error)} : ${esc(this._error)}</div>`;
+      root.replaceChildren(h("div", { class: "card warn" }, `${t.error} : ${this._error}`));
       return;
     }
     if (!this._data) return;
-    const banner = this._outdated
-      ? `<div class="card warn">${esc(t.outdated.replace("{version}", this._data.version))}</div>`
-      : "";
 
-    const legend = Object.entries(t.roles)
-      .map(([role, label]) => {
-        const color = role === "unallocated" ? "transparent; border:1px dashed var(--secondary-text-color)" : ROLE_COLORS[role];
-        return `<span><span class="dot" style="background:${color}"></span>${esc(label)}</span>`;
-      })
-      .join("");
-
+    const legend = h(
+      "div",
+      { class: "legend" },
+      Object.entries(t.roles).map(([role, label]) =>
+        h(
+          "span",
+          {},
+          role === "unallocated"
+            ? h("span", { class: "dot gap" })
+            : h("span", { class: "dot", style: { background: roleColor(role) } }),
+          label,
+        ),
+      ),
+    );
     const updated = this._data.updated ? new Date(this._data.updated).toLocaleString(this._hass.language) : "";
-    root.innerHTML =
-      banner +
-      this._data.disks.map((d) => this._disk(d)).join("") +
-      this._mounts() +
-      `<div class="legend">${legend}</div>` +
-      this._unitsNote() +
-      `<div class="muted">${esc(t.updated)} : ${esc(updated)}</div>`;
+    root.replaceChildren(
+      ...this._data.disks.map((d) => this._disk(d)),
+      this._mounts(),
+      legend,
+      this._unitsNote(),
+      h("div", { class: "muted" }, `${t.updated} : ${updated}`),
+    );
   }
 
   _unitsNote() {
     const t = this._t;
     const disk = this._data.disks?.[0];
-    const dec = disk ? fmt(disk.size, false, this._lang) : "";
-    const bin = disk ? fmt(disk.size, true, this._lang) : "";
-    const example = disk ? `${esc(disk.device)} = ${esc(bin)} = ${esc(dec)}` : "";
+    const example = disk ? `${disk.device} = ${fmt(disk.size, true, this._lang)} = ${fmt(disk.size, false, this._lang)}` : "";
     const note = (this._binary ? t.note_bin : t.note_dec).replace("{example}", example);
-    return `<div class="muted note">ⓘ ${note} ${esc(t.note_rounding)}</div>`;
+    return h("div", { class: "muted note" }, `ⓘ ${note} ${t.note_rounding}`);
   }
 
   _mounts() {
     const t = this._t;
     const mounts = Object.values(this._data.storages || {}).filter((s) => s.kind === "mount");
-    if (!mounts.length) return "";
-    const rows = mounts
-      .map((m) => {
-        const pct = m.percent ?? 0;
-        const color = pct >= 95 ? "var(--error-color)" : pct >= 85 ? "var(--warning-color)" : ROLE_COLORS.data;
-        return `<div style="margin-top:12px">
-          <div class="head" style="margin-bottom:6px">
-            <span><span class="dev">${esc(m.id)}</span> <span class="muted">${esc(m.mount_type || "")}</span></span>
-            <span>${this._fmt(m.used_bytes)} / ${this._fmt(m.total_bytes)} · ${this._fmt(m.free_bytes)} ${esc(t.free)}</span>
-          </div>
-          <div class="bar" title="${num(pct, 1, this._lang)} %"><div class="seg" style="flex:${Math.max(pct, 0.5)}; background-color:${color}">${pct >= 10 ? `<span>${num(pct, 1, this._lang)} %</span>` : ""}</div><div class="seg gap" style="flex:${Math.max(100 - pct, 0.5)}"></div></div>
-        </div>`;
-      })
-      .join("");
-    return `<div class="card"><div class="head"><span class="dev">${esc(t.network)}</span></div>${rows}</div>`;
+    if (!mounts.length) return null;
+    const rows = mounts.map((m) => {
+      const pct = m.percent ?? 0;
+      const color = pct >= 95 ? "var(--error-color)" : pct >= 85 ? "var(--warning-color)" : ROLE_COLORS.data;
+      const label = `${num(pct, 1, this._lang)} %`;
+      return h(
+        "div",
+        { class: "mount" },
+        h(
+          "div",
+          { class: "head" },
+          h("span", {}, h("span", { class: "dev" }, m.id), " ", h("span", { class: "muted" }, m.mount_type || "")),
+          h("span", {}, `${this._fmt(m.used_bytes)} / ${this._fmt(m.total_bytes)} · ${this._fmt(m.free_bytes)} ${t.free}`),
+        ),
+        h(
+          "div",
+          { class: "bar", title: label },
+          h("div", { class: "seg", style: { flex: Math.max(pct, 0.5), "background-color": color } }, pct >= 10 ? h("span", {}, label) : null),
+          h("div", { class: "seg gap", style: { flex: Math.max(100 - pct, 0.5) } }),
+        ),
+      );
+    });
+    return h("div", { class: "card" }, h("div", { class: "head" }, h("span", { class: "dev" }, t.network)), rows);
   }
 
   _disk(d) {
@@ -400,78 +408,100 @@ class PartitionMapPanel extends HTMLElement {
       ...d.gaps.map((g) => ({ kind: "gap", start: g.start, size: g.size })),
     ].sort((a, b) => a.start - b.start);
 
-    const segs = items
-      .map((it) => {
-        const grow = Math.max(it.size / d.size, 0.002);
-        if (it.kind === "gap") {
-          return `<div class="seg gap" style="flex:${grow}" title="${esc(t.unallocated)} · ${this._fmt(it.size)}">${grow >= 0.05 ? `<span>${esc(t.unallocated)}</span>` : ""}</div>`;
-        }
-        const p = it.p;
-        let fill = "";
-        if (p.role === "data" && usage?.total_bytes) {
-          const pct = Math.min(100, (usage.used_bytes / usage.total_bytes) * 100);
-          fill = `<div class="fill" style="width:${pct.toFixed(1)}%"></div>`;
-        }
-        const label = p.fs_label || p.part_name || p.device;
-        const cls = p.role === "data_orphan" ? "seg orphan" : "seg";
-        return `<div class="${cls}" style="flex:${grow}; background-color:${ROLE_COLORS[p.role] || ROLE_COLORS.other}"
-          title="${esc(p.device)} · ${esc(label)} · ${this._fmt(p.size)}">${fill}${grow >= 0.05 ? `<span>${esc(label)} ${this._fmt(p.size)}</span>` : ""}</div>`;
-      })
-      .join("");
+    const segs = items.map((it) => {
+      const grow = Math.max(it.size / d.size, 0.002);
+      if (it.kind === "gap") {
+        return h(
+          "div",
+          { class: "seg gap", style: { flex: grow }, title: `${t.unallocated} · ${this._fmt(it.size)}` },
+          grow >= 0.05 ? h("span", {}, t.unallocated) : null,
+        );
+      }
+      const p = it.p;
+      let fill = null;
+      if (p.role === "data" && usage?.total_bytes) {
+        const pct = Math.min(100, (usage.used_bytes / usage.total_bytes) * 100);
+        fill = h("div", { class: "fill", style: { width: `${pct.toFixed(1)}%` } });
+      }
+      const label = p.fs_label || p.part_name || p.device;
+      return h(
+        "div",
+        {
+          class: p.role === "data_orphan" ? "seg orphan" : "seg",
+          style: { flex: grow, "background-color": roleColor(p.role) },
+          title: `${p.device} · ${label} · ${this._fmt(p.size)}`,
+        },
+        fill,
+        grow >= 0.05 ? h("span", {}, `${label} ${this._fmt(p.size)}`) : null,
+      );
+    });
 
     const simple = this._data.detail_level === "simple";
     const shown = simple ? d.partitions.filter((p) => !SYSTEM_ROLES.has(p.role)) : d.partitions;
     const hiddenCount = d.partitions.length - shown.length;
     const hiddenNote = hiddenCount
-      ? `<div class="muted" style="margin-top:8px">${esc(t.hidden_system.replace("{count}", hiddenCount))}</div>`
-      : "";
-    const rows = shown
-      .map((p) => {
-        const role = t.roles[p.role] || p.role;
-        const slot = p.slot ? ` ${p.slot} · ${p.active ? t.active : t.inactive}` : "";
-        let used = "—";
-        if (p.role === "data" && usage?.total_bytes) used = `${this._fmt(usage.used_bytes)}`;
-        const mount = p.mount_points.length
-          ? esc(p.mount_points[0]) + (p.mount_points.length > 1 ? ` <span class="muted">+${p.mount_points.length - 1}</span>` : "")
-          : `<span class="muted">${esc(t.not_mounted)}</span>`;
-        return `<tr>
-          <td><span class="dot" style="background:${ROLE_COLORS[p.role] || ROLE_COLORS.other}"></span>${esc(p.device)}</td>
-          <td>${esc(p.part_name)}${p.fs_label && p.fs_label !== p.part_name ? ` <span class="muted">(${esc(p.fs_label)})</span>` : ""}</td>
-          <td class="hide-narrow">${esc(p.fs_type || "—")}</td>
-          <td class="num">${this._fmt(p.size)}</td>
-          <td class="num hide-narrow">${used}</td>
-          <td>${esc(role)}${esc(slot)}</td>
-          <td class="hide-narrow">${mount}</td>
-        </tr>`;
-      })
-      .join("");
+      ? h("div", { class: "muted hidden-note" }, t.hidden_system.replace("{count}", hiddenCount))
+      : null;
+
+    const rows = shown.map((p) => {
+      const role = t.roles[p.role] || p.role;
+      const slot = p.slot ? ` ${p.slot} · ${p.active ? t.active : t.inactive}` : "";
+      const used = p.role === "data" && usage?.total_bytes ? this._fmt(usage.used_bytes) : "—";
+      const mount = p.mount_points.length
+        ? [p.mount_points[0], p.mount_points.length > 1 ? [" ", h("span", { class: "muted" }, `+${p.mount_points.length - 1}`)] : null]
+        : h("span", { class: "muted" }, t.not_mounted);
+      return h(
+        "tr",
+        {},
+        h("td", {}, h("span", { class: "dot", style: { background: roleColor(p.role) } }), p.device),
+        h(
+          "td",
+          {},
+          p.part_name,
+          p.fs_label && p.fs_label !== p.part_name ? [" ", h("span", { class: "muted" }, `(${p.fs_label})`)] : null,
+        ),
+        h("td", { class: "hide-narrow" }, p.fs_type || "—"),
+        h("td", { class: "num" }, this._fmt(p.size)),
+        h("td", { class: "num hide-narrow" }, used),
+        h("td", {}, `${role}${slot}`),
+        h("td", { class: "hide-narrow" }, mount),
+      );
+    });
 
     const orphanBytes = d.partitions.filter((p) => p.role === "data_orphan").reduce((s, p) => s + p.size, 0);
-    const warnings =
-      (orphanBytes ? `<div class="warn">⚠ ${esc(t.orphan_warning)} : ${this._fmt(orphanBytes)}</div>` : "") +
-      (d.unallocated ? `<div class="warn soft">${esc(t.unalloc_warning)} : ${this._fmt(d.unallocated)}</div>` : "");
+    const header = [
+      [t.partition, ""],
+      [t.name, ""],
+      [t.fs, "hide-narrow"],
+      [t.size, "num"],
+      [t.used, "num hide-narrow"],
+      [t.role, ""],
+      [t.mount, "hide-narrow"],
+    ].map(([label, cls]) => h("th", { class: cls || null }, label));
 
-    const badges =
-      (d.is_boot ? `<span class="badge">${esc(t.boot)}</span>` : "") +
-      (d.is_data ? `<span class="badge">${esc(t.data)}</span>` : "");
-
-    return `<div class="card">
-      <div class="head">
-        <span><span class="dev">${esc(d.device)}</span> <span class="muted">${esc(d.vendor)} ${esc(d.model)} · ${esc(d.serial)}</span>${badges}</span>
-        <span>${this._fmt(d.size)} <span class="muted">(${this._fmtAlt(d.size)})</span></span>
-      </div>
-      <div class="bar">${segs}</div>
-      ${warnings}
-      <table>
-        <thead><tr>
-          <th>${esc(t.partition)}</th><th>${esc(t.name)}</th><th class="hide-narrow">${esc(t.fs)}</th>
-          <th class="num">${esc(t.size)}</th><th class="num hide-narrow">${esc(t.used)}</th>
-          <th>${esc(t.role)}</th><th class="hide-narrow">${esc(t.mount)}</th>
-        </tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-      ${hiddenNote}
-    </div>`;
+    return h(
+      "div",
+      { class: "card" },
+      h(
+        "div",
+        { class: "head" },
+        h(
+          "span",
+          {},
+          h("span", { class: "dev" }, d.device),
+          " ",
+          h("span", { class: "muted" }, `${d.vendor ?? ""} ${d.model ?? ""} · ${d.serial ?? ""}`),
+          d.is_boot ? h("span", { class: "badge" }, t.boot) : null,
+          d.is_data ? h("span", { class: "badge" }, t.data) : null,
+        ),
+        h("span", {}, `${this._fmt(d.size)} `, h("span", { class: "muted" }, `(${this._fmtAlt(d.size)})`)),
+      ),
+      h("div", { class: "bar" }, segs),
+      orphanBytes ? h("div", { class: "warn" }, `⚠ ${t.orphan_warning} : ${this._fmt(orphanBytes)}`) : null,
+      d.unallocated ? h("div", { class: "warn soft" }, `${t.unalloc_warning} : ${this._fmt(d.unallocated)}`) : null,
+      h("table", {}, h("thead", {}, h("tr", {}, header)), h("tbody", {}, rows)),
+      hiddenNote,
+    );
   }
 }
 

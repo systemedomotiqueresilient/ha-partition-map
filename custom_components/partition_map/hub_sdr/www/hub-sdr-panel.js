@@ -1,7 +1,7 @@
 /*
  * Hub SDR : coquille du panneau latéral unifié des intégrations SDR.
  *
- * HUB_CORE_VERSION = "0.1.4"
+ * HUB_CORE_VERSION = "0.3.2"
  *
  * Copié À L'IDENTIQUE dans chaque intégration (custom_components/<domaine>/hub_sdr/www/).
  * Sans dépendance. Les données ne passent jamais par innerHTML : tout le texte
@@ -17,7 +17,7 @@
  * brique ne dessine ni barre de titre ni bouton de menu.
  */
 
-const HUB_CORE_VERSION = "0.1.4";
+const HUB_CORE_VERSION = "0.3.2";
 const ELEMENT_NAME = "hub-sdr-panel";
 
 const TXT = {
@@ -38,9 +38,16 @@ const TXT = {
     menuHelp:
       "Masqué, le hub reste ouvert à son adresse, /hub-sdr : à garder en favori ou dans un tableau de bord.",
     menuSolo: "Ce réglage s'applique quand au moins deux intégrations SDR sont regroupées.",
-    phoneCard: "Téléphone admin",
+    phoneCard: "Téléphone et notifications",
+    companionTitle: "Application Companion",
+    companionInstalled: "Installée : {n} téléphone(s) relié(s) à Home Assistant.",
+    companionMissing:
+      "Aucun téléphone n'est relié. L'application Companion permet de recevoir les notifications des intégrations SDR. Scannez ce code avec le téléphone : il ouvre le bon store.",
+    companionNetwork: "Le téléphone doit pouvoir joindre cette adresse de Home Assistant (même Wi-Fi, par exemple).",
+    companionLinks: "Ou directement :",
+    adminTitle: "Téléphone admin de chaque intégration",
     phoneHelp:
-      "Chaque intégration a son propre téléphone admin : il peut être différent d'une intégration à l'autre. Pour le changer, ouvrez les options de l'intégration.",
+      "Choisissez-le dans les options de chaque intégration : il peut être différent d'une intégration à l'autre.",
     phoneNone: "non défini",
     phoneEdit: "Modifier",
     phoneNoEntity: "pas de téléphone admin",
@@ -52,15 +59,30 @@ const TXT = {
     aboutHub: "À propos du Hub SDR",
     aboutHubSub: "Versions de toutes les intégrations SDR installées.",
     integrations: "Intégrations",
+    github: "Le GitHub SDR",
+    githubSub: "Code source de toutes les intégrations SDR.",
+    complements: "Compléments",
+    complementsTitle: "Compléments de {name}",
+    complementsSub: "Ce qui va avec {name} : intégrations utiles et options.",
+    required: "Requis",
+    install: "Installer",
+    add: "Ajouter",
+    installedLabel: "Installé",
+    openLabel: "Ouvrir",
+    settingsLabel: "Régler",
+    toggleError: "Le réglage n'a pas pu être changé.",
     versions: "Versions",
     core: "Socle commun",
     links: "Liens",
+    site: "Le site SDR",
+    siteSub: "Présentation de SDR et pages des intégrations.",
     substack: "Le Substack SDR",
     substackSub: "Articles et fiches des intégrations.",
     sheet: "Fiche de l'intégration",
     project: "Code source",
     issues: "Signaler un problème",
-    reloadBanner: "Une nouvelle version est installée. Rechargez la page (Ctrl+F5).",
+    reloadBanner: "Une nouvelle version est installée. Rechargez la page pour l'utiliser.",
+    reloadButton: "Recharger la page",
     loadError: "Impossible de charger la page de cette intégration.",
     noPage: "Cette intégration n'a pas de page.",
     unknownBrick: "Intégration introuvable ou réservée aux administrateurs.",
@@ -83,9 +105,16 @@ const TXT = {
     menuHelp:
       "When hidden, the hub still opens at its address, /hub-sdr: keep it as a bookmark or in a dashboard.",
     menuSolo: "This setting applies once at least two SDR integrations are grouped.",
-    phoneCard: "Admin phone",
+    phoneCard: "Phone and notifications",
+    companionTitle: "Companion app",
+    companionInstalled: "Installed: {n} phone(s) linked to Home Assistant.",
+    companionMissing:
+      "No phone is linked. The Companion app lets you receive notifications from SDR integrations. Scan this code with the phone: it opens the right store.",
+    companionNetwork: "The phone must be able to reach this Home Assistant address (same Wi-Fi, for example).",
+    companionLinks: "Or directly:",
+    adminTitle: "Admin phone of each integration",
     phoneHelp:
-      "Each integration has its own admin phone, which may differ from one integration to another. To change it, open the integration options.",
+      "Choose it in the options of each integration: it may differ from one integration to another.",
     phoneNone: "not set",
     phoneEdit: "Edit",
     phoneNoEntity: "no admin phone",
@@ -97,15 +126,30 @@ const TXT = {
     aboutHub: "About the SDR Hub",
     aboutHubSub: "Versions of all installed SDR integrations.",
     integrations: "Integrations",
+    github: "The SDR GitHub",
+    githubSub: "Source code of all SDR integrations.",
+    complements: "Add-ons",
+    complementsTitle: "Add-ons for {name}",
+    complementsSub: "What goes with {name}: useful integrations and options.",
+    required: "Required",
+    install: "Install",
+    add: "Add",
+    installedLabel: "Installed",
+    openLabel: "Open",
+    settingsLabel: "Set up",
+    toggleError: "The setting could not be changed.",
     versions: "Versions",
     core: "Shared core",
     links: "Links",
+    site: "The SDR website",
+    siteSub: "About SDR and the integration pages.",
     substack: "The SDR Substack",
     substackSub: "Articles and integration sheets.",
     sheet: "Integration sheet",
     project: "Source code",
     issues: "Report an issue",
-    reloadBanner: "A new version is installed. Reload the page (Ctrl+F5).",
+    reloadBanner: "A new version is installed. Reload the page to use it.",
+    reloadButton: "Reload the page",
     loadError: "Unable to load this integration page.",
     noPage: "This integration has no page.",
     unknownBrick: "Integration not found or reserved for administrators.",
@@ -169,12 +213,28 @@ h1 { font-size: 24px; font-weight: 400; margin: 0 0 4px; }
 .row.clickable:hover .label > span:first-child { color: var(--primary-color); }
 .row .end { display: flex; align-items: center; gap: 4px; color: var(--secondary-text-color); }
 .row .end ha-icon { --mdc-icon-size: 18px; }
+.section-title { font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--secondary-text-color); margin: 0 0 4px; }
+.tag { font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 10px; margin-left: 8px;
+  background: rgba(var(--rgb-warning-color, 255, 166, 0), .18); color: var(--primary-text-color); vertical-align: 1px; }
+.btn { font: inherit; font-size: 14px; border: 1px solid var(--divider-color); background: transparent;
+  color: var(--primary-color); border-radius: 18px; padding: 6px 14px; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.btn:hover { background: var(--secondary-background-color); }
+.ok-label { display: flex; align-items: center; gap: 4px; color: var(--success-color, #43a047); font-size: 14px; white-space: nowrap; }
+.actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.subtitle { font-size: 14px; font-weight: 500; margin: 16px 0 4px; }
+.companion { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin: 8px 0 4px; }
+.qr { background: #fff; padding: 8px; border-radius: 8px; border: 1px solid var(--divider-color); line-height: 0; }
+.qr svg { width: 168px; height: 168px; display: block; }
+.store-links { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .help { color: var(--secondary-text-color); font-size: 13px; margin: 0 0 8px; }
 a.link { color: var(--primary-color); text-decoration: none; }
 a.link:hover { text-decoration: underline; }
 label.switch { display: flex; align-items: center; gap: 12px; cursor: pointer; font-size: 14px; }
 label.switch input { width: 18px; height: 18px; accent-color: var(--primary-color); }
-.banner { margin: 12px 16px 0; padding: 12px 16px; border-radius: 8px; background: var(--warning-color, #ffa600); color: #000; font-size: 14px; }
+.banner { margin: 12px 16px 0; padding: 12px 16px; border-radius: 8px; background: var(--warning-color, #ffa600); color: #000; font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.banner-button { font: inherit; font-weight: 500; padding: 6px 14px; border-radius: 6px; border: 1px solid #000; background: transparent; color: #000; cursor: pointer; }
+.banner-button:hover { background: rgba(0, 0, 0, 0.08); }
 .empty { color: var(--secondary-text-color); padding: 24px 0; }
 `;
 
@@ -200,16 +260,17 @@ function safeUrl(url) {
   return /^(https?:\/\/|\/)/.test(url) && !url.startsWith("//") ? url : null;
 }
 
-function reloadOnce(key) {
-  try {
-    const stored = sessionStorage.getItem("hub_sdr_reload");
-    if (stored === key) return false;
-    sessionStorage.setItem("hub_sdr_reload", key);
-  } catch (_err) {
-    return false;
-  }
-  window.location.reload();
-  return true;
+// Adresse lisible : hôte et chemin, sans « https:// » ni « / » final.
+function displayUrl(href) {
+  const url = new URL(href, location.href);
+  return `${url.hostname}${url.pathname.replace(/\/$/, "")}`;
+}
+
+// Interrupteur de Home Assistant s'il est disponible, sinon une case à cocher.
+function makeSwitch(label) {
+  const el = customElements.get("ha-switch") ? document.createElement("ha-switch") : h("input", { type: "checkbox" });
+  el.setAttribute("aria-label", label);
+  return el;
 }
 
 class HubSdrPanel extends HTMLElement {
@@ -312,15 +373,15 @@ class HubSdrPanel extends HTMLElement {
 
   _checkVersions() {
     if (!this._data) return;
+    // Jamais de rechargement automatique (revue du catalogue, 2026-12-18) : on signale
+    // seulement, et c'est l'utilisateur qui recharge avec le bouton du bandeau.
     if (this._data.core_version !== HUB_CORE_VERSION) {
-      if (!reloadOnce(`core:${this._data.core_version}`)) this._outdated = true;
+      this._outdated = true;
       return;
     }
     for (const brick of this._data.bricks) {
       const loaded = this._loaded[brick.domain];
-      if (loaded && loaded !== brick.version) {
-        if (!reloadOnce(`${brick.domain}:${brick.version}`)) this._outdated = true;
-      }
+      if (loaded && loaded !== brick.version) this._outdated = true;
     }
   }
 
@@ -351,11 +412,13 @@ class HubSdrPanel extends HTMLElement {
     const parts = this._path ? this._path.split("/") : [];
     if (this._focus) {
       if (parts[0] === "about") return { page: "brick-about", brick: this._focus };
+      if (parts[0] === "complements") return { page: "brick-complements", brick: this._focus };
       return { page: "brick", brick: this._focus, section: parts[0] || null };
     }
     if (!parts.length) return { page: "overview" };
     if (parts[0] === "settings" || parts[0] === "about") return { page: parts[0] };
     if (parts[1] === "about") return { page: "brick-about", brick: parts[0] };
+    if (parts[1] === "complements") return { page: "brick-complements", brick: parts[0] };
     return { page: "brick", brick: parts[0], section: parts[1] || null };
   }
 
@@ -376,7 +439,14 @@ class HubSdrPanel extends HTMLElement {
     this._menuButton.hass = this._hass;
     this._menuButton.narrow = this._narrow;
     wrapper.append(h("div", { class: "toolbar" }, [this._menuButton, h("div", { class: "title", text: title })]));
-    if (this._outdated) wrapper.append(h("div", { class: "banner", text: t.reloadBanner }));
+    if (this._outdated) {
+      wrapper.append(
+        h("div", { class: "banner", role: "status" }, [
+          h("span", { text: t.reloadBanner }),
+          h("button", { class: "banner-button", type: "button", text: t.reloadButton, onclick: () => window.location.reload() }),
+        ])
+      );
+    }
 
     const layout = h("div", { class: "layout" });
     wrapper.append(layout);
@@ -395,6 +465,7 @@ class HubSdrPanel extends HTMLElement {
     else if (route.page === "settings") main.append(this._settings());
     else if (route.page === "about") main.append(this._about(null));
     else if (route.page === "brick-about") main.append(this._brickAbout(route.brick));
+    else if (route.page === "brick-complements") main.append(this._complements(route.brick));
     else main.append(this._brickPage(route.brick, route.section));
   }
 
@@ -431,6 +502,9 @@ class HubSdrPanel extends HTMLElement {
       } else {
         items.push(this._navLink(brick.icon, brick.title, `${this._prefix}`, route.page === "brick"));
       }
+      if (brick.complements?.length) {
+        items.push(this._navLink("mdi:puzzle-plus-outline", t.complements, "complements", route.page === "brick-complements"));
+      }
       items.push(this._navLink("mdi:information-outline", t.about, "about", route.page === "brick-about"));
       return h("nav", {}, items);
     }
@@ -455,6 +529,16 @@ class HubSdrPanel extends HTMLElement {
             )
           );
         }
+      }
+      if (brick.complements?.length) {
+        items.push(
+          this._navLink(
+            "mdi:puzzle-plus-outline",
+            t.complements,
+            `${brick.domain}/complements`,
+            route.page === "brick-complements" && route.brick === brick.domain
+          )
+        );
       }
       items.push(
         this._navLink(
@@ -523,7 +607,9 @@ class HubSdrPanel extends HTMLElement {
         h("p", { class: "help", style: "margin-top:8px", text: data.grouped ? t.menuHelp : t.menuSolo }),
       ])
     );
-    const phones = h("div", { class: "card" }, [h("h2", { text: t.phoneCard }), h("p", { class: "help", text: t.phoneHelp })]);
+    const phones = h("div", { class: "card" }, [h("h2", { text: t.phoneCard }), h("p", { class: "subtitle", text: t.companionTitle })]);
+    phones.append(this._companion());
+    phones.append(h("p", { class: "subtitle", text: t.adminTitle }), h("p", { class: "help", text: t.phoneHelp }));
     for (const brick of data.bricks) {
       const targets = brick.admin_targets || [];
       const value = targets.length ? targets.map((v) => v || t.phoneNone).join(", ") : t.phoneNoEntity;
@@ -547,7 +633,7 @@ class HubSdrPanel extends HTMLElement {
     if (!href) return null;
     return h("div", { class: "row" }, [
       h("div", { class: "label" }, [h("span", { text: label }), hint ? h("span", { class: "hint", text: hint }) : null]),
-      h("a", { class: "link", href, target: "_blank", rel: "noopener noreferrer", text: new URL(href, location.href).hostname }),
+      h("a", { class: "link", href, target: "_blank", rel: "noopener noreferrer", text: displayUrl(href) }),
     ]);
   }
 
@@ -559,6 +645,68 @@ class HubSdrPanel extends HTMLElement {
   }
 
   // À propos général : versions de toutes les briques (chacune mène à son propre « À propos »).
+  // Application Companion : état, ou QR code vers la page de redirection des stores.
+  _companion() {
+    const t = this._t;
+    const devices = this._data.companion?.devices || 0;
+    if (devices > 0) {
+      return h("p", { class: "ok-label", style: "margin:4px 0 8px" }, [
+        h("ha-icon", { icon: "mdi:cellphone-check" }),
+        h("span", { text: t.companionInstalled.replace("{n}", String(devices)) }),
+      ]);
+    }
+    const wrap = h("div", {}, h("p", { class: "help", text: t.companionMissing }));
+    const box = h("div", { class: "companion" });
+    const qr = h("div", { class: "qr" });
+    const relative = this._data.hub.companion_url;
+    if (relative) {
+      const url = new URL(relative, window.location.origin).href;
+      this._drawQr(qr, url);
+      box.append(qr);
+    }
+    const links = h("div", { class: "store-links" }, [h("span", { class: "hint", text: t.companionLinks })]);
+    for (const [label, href] of [
+      ["App Store", "https://apps.apple.com/app/id1099568401"],
+      ["Google Play", "https://play.google.com/store/apps/details?id=io.homeassistant.companion.android"],
+      ["F-Droid", "https://f-droid.org/packages/io.homeassistant.companion.android.minimal/"],
+    ]) {
+      links.append(h("a", { class: "link", href, target: "_blank", rel: "noopener noreferrer", text: label }));
+    }
+    box.append(links);
+    wrap.append(box, h("p", { class: "help", text: t.companionNetwork }));
+    return wrap;
+  }
+
+  // QR code dessiné en SVG, élément par élément (encodeur MIT embarqué, sans CDN).
+  async _drawQr(host, text) {
+    try {
+      const mod = await import(new URL("./qrcode-generator.mjs", import.meta.url).href);
+      const qr = mod.default(0, "M");
+      qr.addData(text);
+      qr.make();
+      const count = qr.getModuleCount();
+      const NS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("viewBox", `0 0 ${count + 8} ${count + 8}`);
+      svg.setAttribute("shape-rendering", "crispEdges");
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", text);
+      let d = "";
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`;
+        }
+      }
+      const path = document.createElementNS(NS, "path");
+      path.setAttribute("d", d);
+      path.setAttribute("fill", "#000");
+      svg.append(path);
+      host.append(svg);
+    } catch (_err) {
+      host.remove();
+    }
+  }
+
   _about() {
     const t = this._t;
     const data = this._data;
@@ -580,8 +728,13 @@ class HubSdrPanel extends HTMLElement {
     );
     page.append(versions);
     const links = h("div", { class: "card" }, [h("h2", { text: t.links })]);
-    const substack = this._link(t.substack, t.substackSub, data.hub.substack_url);
-    if (substack) links.append(substack);
+    for (const row of [
+      this._link(t.site, t.siteSub, data.hub.site_url),
+      this._link(t.substack, t.substackSub, data.hub.substack_url),
+      this._link(t.github, t.githubSub, data.hub.github_url),
+    ]) {
+      if (row) links.append(row);
+    }
     page.append(links);
     return page;
   }
@@ -613,6 +766,7 @@ class HubSdrPanel extends HTMLElement {
       this._link(t.sheet, null, brick.substack_url),
       this._link(t.project, null, brick.documentation),
       this._link(t.issues, null, brick.documentation ? `${brick.documentation.replace(/\/$/, "")}/issues` : null),
+      this._link(t.site, t.siteSub, data.hub.site_url),
       this._link(t.substack, t.substackSub, data.hub.substack_url),
     ]) {
       if (row) links.append(row);
@@ -625,6 +779,99 @@ class HubSdrPanel extends HTMLElement {
       page.append(h("div", { class: "card" }, this._innerLink(t.aboutHub, t.aboutHubSub, `/${data.hub.url}/about`)));
     }
     return page;
+  }
+
+  // Compléments d'une brique : intégrations utiles et options, rangés par section.
+  _complements(domain) {
+    const t = this._t;
+    const brick = this._brick(domain);
+    if (!brick) return h("div", { class: "page" }, h("p", { class: "empty", text: t.unknownBrick }));
+    const page = h("div", { class: "page" }, [
+      h("h1", { text: t.complementsTitle.replace("{name}", brick.title) }),
+      h("p", { class: "sub", text: t.complementsSub.replace("{name}", brick.title) }),
+    ]);
+    const sections = new Map();
+    for (const item of brick.complements || []) {
+      const key = item.section || "";
+      if (!sections.has(key)) sections.set(key, []);
+      sections.get(key).push(item);
+    }
+    for (const [title, items] of sections) {
+      const card = h("div", { class: "card" }, title ? h("p", { class: "section-title", text: title }) : null);
+      for (const item of items) {
+        card.append(
+          h("div", { class: "row" }, [
+            h("div", { class: "label" }, [
+              h("span", {}, [h("span", { text: item.name }), item.required ? h("span", { class: "tag", text: t.required }) : null]),
+              item.description ? h("span", { class: "hint", text: item.description }) : null,
+            ]),
+            h("div", { class: "actions" }, this._complementAction(brick, item)),
+          ])
+        );
+      }
+      page.append(card);
+    }
+    return page;
+  }
+
+  _complementAction(brick, item) {
+    const t = this._t;
+    if (item.toggle_command) {
+      const input = makeSwitch(item.name);
+      input.disabled = true;
+      const label = h("label", { class: "switch" }, input);
+      const send = async (extra) => {
+        input.disabled = true;
+        try {
+          const result = await this._hass.connection.sendMessagePromise({
+            type: item.toggle_command,
+            complement: item.id,
+            ...extra,
+          });
+          input.checked = !!result?.enabled;
+          input.title = "";
+        } catch (_err) {
+          if (extra) input.checked = !input.checked;
+          input.title = t.toggleError;
+        }
+        input.disabled = false;
+      };
+      input.addEventListener("change", () => send({ enabled: input.checked }));
+      send(null);
+      return [label];
+    }
+    if (item.settings) {
+      return [
+        h("button", {
+          class: "btn",
+          text: t.settingsLabel,
+          onclick: () => this._navigate(`/config/integrations/integration/${encodeURIComponent(brick.domain)}`),
+        }),
+      ];
+    }
+    if (item.state === "missing") {
+      const href = safeUrl(item.install_url);
+      return href ? [h("a", { class: "btn", href, target: "_blank", rel: "noopener noreferrer", text: t.install })] : [];
+    }
+    if (item.state === "not_configured") {
+      return [
+        h("button", {
+          class: "btn",
+          text: t.add,
+          onclick: () => this._navigate(`/config/integrations/dashboard/add?domain=${encodeURIComponent(item.domain)}`),
+        }),
+      ];
+    }
+    if (item.state === "configured") {
+      const out = [h("span", { class: "ok-label" }, [h("ha-icon", { icon: "mdi:check-circle" }), h("span", { text: t.installedLabel })])];
+      if (item.brick && this._brick(item.brick)) {
+        const target = this._focus ? `/${this._brick(item.brick).legacy_url}` : item.brick;
+        out.push(h("button", { class: "btn", text: t.openLabel, onclick: () => this._navigate(target) }));
+      }
+      return out;
+    }
+    const href = safeUrl(item.url);
+    return href ? [h("a", { class: "btn", href, target: "_blank", rel: "noopener noreferrer", text: t.openLabel })] : [];
   }
 
   _brickPage(domain, section) {

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import re
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -154,10 +153,15 @@ async def test_options_change_reloads(hass: HomeAssistant, supervisor, ha_deps) 
     assert target.state == "notify.mobile_app_new"
 
 
-def test_panel_version_matches_integration() -> None:
-    """PANEL_VERSION du JS doit suivre la version : sinon boucle de rechargement."""
+def test_panel_never_reloads_by_itself() -> None:
+    """Revue du catalogue (PR #15482) : aucun rechargement sans action de l'utilisateur.
+
+    Après une mise à jour, c'est le socle hub_sdr (0.3.2) qui détecte la
+    nouvelle version et affiche un bandeau avec un bouton « Recharger la page ».
+    """
     root = Path(__file__).parents[1] / "custom_components/partition_map"
     js = (root / "frontend/partition-map-panel.js").read_text()
     manifest = json.loads((root / "manifest.json").read_text())
-    match = re.search(r'const PANEL_VERSION = "([^"]+)";', js)
-    assert match and match.group(1) == manifest["version"] == VERSION
+    assert manifest["version"] == VERSION
+    for forbidden in ("location.reload", "sessionStorage", "PANEL_VERSION", ".innerHTML"):
+        assert forbidden not in js, forbidden

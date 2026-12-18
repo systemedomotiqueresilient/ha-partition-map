@@ -1,6 +1,6 @@
 """Hub SDR : socle commun du panneau latéral unifié des intégrations SDR.
 
-HUB_CORE_VERSION = "0.1.4"
+HUB_CORE_VERSION = "0.3.2"
 
 Ce dossier est copié À L'IDENTIQUE dans chaque intégration SDR, sous
 custom_components/<domaine>/hub_sdr/. Une intégration personnalisée ne peut pas
@@ -37,7 +37,11 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
-from homeassistant.loader import IntegrationNotLoaded, async_get_loaded_integration
+from homeassistant.loader import (
+    DATA_CUSTOM_COMPONENTS,
+    IntegrationNotLoaded,
+    async_get_loaded_integration,
+)
 import voluptuous as vol
 
 try:  # Repairs est toujours présent dans HA, mais reste facultatif ici.
@@ -45,7 +49,7 @@ try:  # Repairs est toujours présent dans HA, mais reste facultatif ici.
 except ImportError:  # pragma: no cover
     from homeassistant.data_entry_flow import FlowHandler as RepairsFlow
 
-HUB_CORE_VERSION: Final = "0.1.4"
+HUB_CORE_VERSION: Final = "0.3.2"
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,6 +64,14 @@ HUB_TITLE: Final = "Hub SDR"
 PANEL_ELEMENT: Final = "hub-sdr-panel"
 STATIC_PREFIX: Final = "/hub_sdr_static"
 SUBSTACK_URL: Final = "https://systemedomotiqueresilient.substack.com"
+GITHUB_URL: Final = "https://github.com/systemedomotiqueresilient"
+SITE_URL: Final = "https://www.systemedomotiqueresilient.fr/"
+# Lien d'installation : ouvre le dépôt dans HACS, ou dans le Marketplace depuis
+# HA 2026.11 (« les boutons faits pour HACS ouvrent le dépôt dans le Marketplace »).
+INSTALL_URL: Final = (
+    "https://my.home-assistant.io/redirect/hacs_repository/"
+    "?owner={owner}&repository={repo}&category=integration"
+)
 
 ISSUE_GROUPING: Final = "hub_sdr_grouping"
 NOTIF_GROUPED: Final = "hub_sdr_grouped"
@@ -98,6 +110,7 @@ _BRICK_DEFAULTS: Final = {
     "documentation": None,
     "core_version": "0.0.0",
     "descriptor": {},  # 0.1.4 : descripteur brut, pour les clés à venir
+    "complements": [],  # 0.2.0
 }
 
 _TEXTS: Final = {
@@ -275,7 +288,10 @@ async def async_register_brick(
       alors PLUS l'options flow : réservé aux briques qui n'en ont pas ;
     - status_command (facultatif) : commande WebSocket qui renvoie
       {"state": "ok" | "todo" | "warning" | "error", "text": "…"} ;
-    - api (ex. "partition_map_api v1"), substack_url (fiche de l'intégration).
+    - api (ex. "partition_map_api v1"), substack_url (fiche de l'intégration) ;
+    - complements (0.2.0) : [{"id", "section", "name", "description", "required",
+      "domain", "repository" ("propriétaire/dépôt"), "url", "toggle_command",
+      "settings"}] ; section, name et description en chaîne ou {"fr", "en"}.
     """
     domain = str(descriptor["domain"])
     hub = _hub(hass)
@@ -314,6 +330,7 @@ async def async_register_brick(
             "core_version": HUB_CORE_VERSION,
             "shell_url": _shell_url(domain),
             "descriptor": dict(descriptor),
+            "complements": [dict(c) for c in descriptor.get("complements") or [] if c.get("id")],
         }
     )
     if entry.entry_id not in brick["entries"]:
@@ -619,6 +636,58 @@ def _admin_targets(hass: HomeAssistant, domain: str) -> list[str | None]:
     return targets
 
 
+def _install_url(complement: dict[str, Any]) -> str | None:
+    repository = str(complement.get("repository") or "").strip().strip("/")
+    if repository.count("/") == 1 and all(repository.split("/")):
+        owner, repo = repository.split("/")
+        return INSTALL_URL.format(owner=owner, repo=repo)
+    url = complement.get("url")
+    return str(url) if url else None
+
+
+def _integration_state(hass: HomeAssistant, complement: dict[str, Any]) -> str | None:
+    """État d'une intégration complément, sans accès disque (appel synchrone).
+
+    configured : au moins une entrée de configuration, ou chargée (YAML) ;
+    not_configured : présente mais sans entrée ; missing : absente.
+    Une intégration intégrée à HA (sans repository) n'est jamais « absente ».
+    """
+    domain = complement.get("domain")
+    if not domain:
+        return None
+    if hass.config_entries.async_entries(domain) or domain in hass.config.components:
+        return "configured"
+    custom = hass.data.get(DATA_CUSTOM_COMPONENTS)
+    if isinstance(custom, dict) and domain in custom:
+        return "not_configured"
+    return "missing" if complement.get("repository") else "not_configured"
+
+
+def _complement_view(
+    hass: HomeAssistant,
+    hub: dict[str, Any],
+    brick: dict[str, Any],
+    complement: dict[str, Any],
+    lang: str,
+) -> dict[str, Any]:
+    domain = complement.get("domain")
+    return {
+        "id": str(complement.get("id")),
+        "section": _localized(complement.get("section"), lang),
+        "name": _localized(complement.get("name") or complement.get("id"), lang),
+        "description": _localized(complement.get("description"), lang),
+        "required": bool(complement.get("required")),
+        "domain": domain,
+        "state": _integration_state(hass, complement),
+        "install_url": _install_url(complement),
+        "url": complement.get("url"),
+        # Complément qui est lui-même une brique du hub : lien « Ouvrir ».
+        "brick": domain if domain in hub["bricks"] and domain != brick["domain"] else None,
+        "toggle_command": complement.get("toggle_command"),
+        "settings": bool(complement.get("settings")),
+    }
+
+
 def _impl_payload(hass: HomeAssistant, is_admin: bool) -> dict[str, Any]:
     hub = _hub(hass)
     lang = _lang(hass)
@@ -655,16 +724,34 @@ def _impl_payload(hass: HomeAssistant, is_admin: bool) -> dict[str, Any]:
             for section in brick["sections"]
             if is_admin or not section.get("admin_only")
         ]
+        item["complements"] = [
+            _complement_view(hass, hub, brick, complement, lang)
+            for complement in brick["complements"]
+        ]
         if is_admin:
             item["admin_targets"] = _admin_targets(hass, brick["domain"])
         bricks.append(item)
     return {
         "schema": SCHEMA_VERSION,
+        # Application Companion (0.3.0) : téléphones reliés, pour les Réglages.
+        "companion": (
+            {"devices": len(hass.config_entries.async_entries("mobile_app"))} if is_admin else None
+        ),
         "core_version": owner["core_version"] if owner else HUB_CORE_VERSION,
         "grouped": _is_grouped(hub),
         "is_admin": is_admin,
         "lang": lang,
-        "hub": {"title": HUB_TITLE, "url": HUB_URL, "substack_url": SUBSTACK_URL},
+        "hub": {
+            "title": HUB_TITLE,
+            "url": HUB_URL,
+            "substack_url": SUBSTACK_URL,
+            "github_url": GITHUB_URL,
+            "site_url": SITE_URL,
+            # Page statique de redirection vers les stores (QR code des Réglages).
+            "companion_url": (
+                f"{STATIC_PREFIX}/{owner['domain']}/companion.html" if owner else None
+            ),
+        },
         "settings": {"show_in_sidebar": bool(settings["show_in_sidebar"])},
         "bricks": bricks,
     }

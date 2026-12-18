@@ -22,13 +22,15 @@ from .conftest import make_entry
 
 HUB_DIR = Path(__file__).parents[1] / "custom_components/partition_map/hub_sdr"
 
-# Empreintes publiées dans ha-sdr (CHANGELOG_hub_sdr.md, version 0.1.4).
-HUB_SDR_VERSION = "0.1.4"
+# Empreintes publiées dans ha-sdr (CHANGELOG_hub_sdr.md, version 0.3.2, 75eaf0b).
+HUB_SDR_VERSION = "0.3.2"
 HUB_SDR_SHA256 = {
-    "__init__.py": "9395d68db7cbcb7875b4566b84e874feadbe3706f11492077ec238472e4c15ee",
-    "www/hub-sdr-panel.js": "daabbeba82259c104e96f748ac85c4a279ab35790a2c47161005489611fbdfd8",
-    "www/grouping_fr.svg": "47788cb143b3434ccc15c3f7e42520d47d412c01f0b2dc2b4395cf2cf79b9c90",
-    "www/grouping_en.svg": "e962d665bdbd39ca515a897b3ac74aa5a7225ce90db87662ff58dabb125a3f09",
+    "__init__.py": "fe543ccf6551fbc59540707a8b42008dababc542aa591b23ad686ba88632084e",
+    "www/hub-sdr-panel.js": "c0c4cf71517fd0751c3ab3a5ee0764a9c5d9765e203066bc43ad4aac4c2b6d57",
+    "www/companion.html": "34a03df7f14f3a1c7012d75d4c8a8857b5bda600e9a925ba615c0478b2f92c8f",
+    "www/qrcode-generator.mjs": "ea91d7118a5395289170da848b7c6758b996163bfbccf312591ab65a4911b7c0",
+    "www/grouping_fr.svg": "74a5ad2ea72f034fab66413fbbc14d3c2fa5b440c8b547b45f6f84e7e2e1b121",
+    "www/grouping_en.svg": "7fbb14efa8b897d9a44223e24ed16af3aa63292776762a6c958fafb42ab2e4ac",
 }
 
 

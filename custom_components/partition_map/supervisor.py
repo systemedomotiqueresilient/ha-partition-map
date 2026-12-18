@@ -7,8 +7,10 @@ nom d'hôte, occupation de la partition de données, liste des montages.
 Exception, limitée à deux lectures qu'aiohasupervisor ne propose pas :
 /hardware/info (disques et partitions, le cœur de Partition Map) et
 /host/disks/<montage>/usage (occupation d'un stockage réseau). Elles passent
-par le client « passthrough » de l'intégration hassio, une API interne de
-Home Assistant, en GET seulement. Exception accordée par Mathieu le
+par le client « passthrough » de l'intégration hassio
+(get_supervisor_passthrough_client, HA 2026.12 et plus), une API interne de
+Home Assistant, en GET seulement ; jamais par les données internes de
+l'intégration hassio dans hass.data. Exception accordée par Mathieu le
 2026-12-10, documentée dans le README et le CLAUDE.md ; à retirer dès que
 aiohasupervisor proposera ces lectures.
 """
@@ -19,15 +21,11 @@ from typing import Any
 
 from aiohasupervisor import SupervisorError
 from homeassistant.components.hassio import get_supervisor_client
-from homeassistant.components.hassio.handler import HassioAPIError
+from homeassistant.components.hassio.handler import (
+    HassioAPIError,
+    get_supervisor_passthrough_client,
+)
 from homeassistant.core import HomeAssistant
-
-try:  # Core récent : client passthrough (non réexporté par hassio/__init__.py)
-    from homeassistant.components.hassio.handler import (
-        get_supervisor_passthrough_client,
-    )
-except ImportError:  # Core plus ancien : l'instance HassIO est dans hass.data
-    get_supervisor_passthrough_client = None
 
 # Erreurs de lecture, quel que soit le client utilisé
 SUPERVISOR_ERRORS: tuple[type[Exception], ...] = (HassioAPIError, SupervisorError)
@@ -60,10 +58,7 @@ async def async_supervisor_get(hass: HomeAssistant, path: str, timeout: int = 10
     Réservé aux deux lectures de l'exception (voir l'en-tête du module).
     Lève HassioAPIError en cas d'échec.
     """
-    if get_supervisor_passthrough_client is not None:
-        client = get_supervisor_passthrough_client(hass)
-    else:
-        client = hass.data["hassio"]
+    client = get_supervisor_passthrough_client(hass)
     result = await client.send_command(path, method="get", timeout=timeout)
     if isinstance(result, dict) and "result" in result and "data" in result:
         return result["data"]

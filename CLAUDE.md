@@ -17,7 +17,7 @@ Elle est en **lecture seule** : aucune action sur les disques. Elle ne se connec
 | `coordinator.py` | Occupation toutes les 5 min, partitions toutes les 30 min, puis appel aux alertes. |
 | `alerts.py` | Seuils, hystérésis, persistance (`Store`), envoi des notifications. |
 | `admin_phone.py` | **Module commun SDR, copié à l'identique** (voir plus bas). |
-| `hub_sdr/` | **Socle commun du Hub SDR, copié à l'identique** depuis ha-sdr (0.1.4, empreintes vérifiées par `tests/test_hub.py`). Pose le panneau et le hub. |
+| `hub_sdr/` | **Socle commun du Hub SDR, copié à l'identique** depuis ha-sdr (0.3.2, empreintes vérifiées par `tests/test_hub.py`). Pose le panneau et le hub, et signale seul une nouvelle version (bandeau avec bouton « Recharger la page »). |
 | `hub.py` | Propre à Partition Map : descripteur de la brique et état pour la vue d'ensemble (`partition_map/hub_status`). |
 | `repairs.py` | Délègue au socle la réparation de regroupement `hub_sdr_grouping`. |
 | `config_flow.py` | Config flow (téléphone admin) et options flow (téléphone + seuils). |
@@ -26,7 +26,7 @@ Elle est en **lecture seule** : aucune action sur les disques. Elle ne se connec
 
 Endpoints utilisés : `/host/info`, `/host/disks/default/usage` et `/mounts` par le client public `aiohasupervisor` (`get_supervisor_client`) ; `/hardware/info` et `/host/disks/{montage}/usage` par le client passthrough.
 
-**Exception à la règle « pas de bricolage »** (accordée par Mathieu le 2026-12-10, journal Evernote) : le client passthrough (`homeassistant.components.hassio.handler.get_supervisor_passthrough_client`, repli `hass.data["hassio"]`) est une API interne de HA. Il est limité aux deux lectures absentes d'`aiohasupervisor`, en GET seulement ; `tests/test_supervisor.py` échoue si une autre lecture l'utilise. Toute nouvelle lecture passe par `aiohasupervisor`. À retirer dès qu'`aiohasupervisor` propose ces lectures (proposition à home-assistant-libs/python-supervisor-client, faite par Mathieu depuis son compte).
+**Exception à la règle « pas de bricolage »** (accordée par Mathieu le 2026-12-10, journal Evernote) : le client passthrough (`homeassistant.components.hassio.handler.get_supervisor_passthrough_client`, apparu en HA 2026.12) est une API interne de HA. Jamais de repli sur `hass.data["hassio"]` (donnée interne d'une autre intégration, refusée par la revue du catalogue). Il est limité aux deux lectures absentes d'`aiohasupervisor`, en GET seulement ; `tests/test_supervisor.py` échoue si une autre lecture l'utilise. Toute nouvelle lecture passe par `aiohasupervisor`. À retirer dès qu'`aiohasupervisor` propose ces lectures (proposition à home-assistant-libs/python-supervisor-client, faite par Mathieu depuis son compte).
 
 ## Convention « téléphone admin » (commune à toutes les intégrations SDR)
 - `admin_phone.py` est copié **à l'identique** depuis le dépôt de référence `systemedomotiqueresilient/ha-sdr` (actuellement MODULE_VERSION 1.3.0, SHA-256 vérifié par `tests/test_admin_phone.py`). Ne jamais le modifier ici : toute évolution se fait dans ha-sdr, puis on recopie et on met à jour l'empreinte du test.
@@ -51,10 +51,14 @@ Endpoints utilisés : `/host/info`, `/host/disks/default/usage` et `/mounts` par
 - Ne jamais modifier le code de Sentinel ni de Spook.
 - Ne jamais envoyer l'adresse e-mail du compte à un service externe.
 - Textes FR et EN : pas de `strings.json` (guide du Marketplace : une intégration personnalisée livre des traductions complètes). `translations/en.json` est la référence anglaise, `translations/fr.json` a exactement les mêmes clés (un test le vérifie).
-- Version minimale de HA : plancher SDR 2026.3 (`hacs.json`), vérifié par `tools/iqs_check.py` (copie de ha-sdr 1.1.0, empreinte dans `tests/test_quality_scale.py`). Une API plus récente s'importe avec un repli (exemple : `UpdateFailedUnreachable` dans `coordinator.py`).
+- Version minimale de HA : **2026.12** pour Partition Map (décision de Mathieu du 2026-12-18, au-dessus du plancher commun SDR 2026.3) : c'est la première version qui fournit le client passthrough sans passer par `hass.data`. `hacs.json` et `tools/iqs_check.py` (copie de ha-sdr 1.1.0, empreinte dans `tests/test_quality_scale.py`). Pas de repli pour les versions plus anciennes ; README sans section HACS.
+- Tests : `requirements_test.txt` installe HA 2026.2.3 (dernière version pour Python 3.13) ; `tests/conftest.py` fournit les deux noms apparus depuis (`UpdateFailedUnreachable`, `get_supervisor_passthrough_client`). Vérifier aussi le chargement sur une instance HA à jour avant chaque release.
 - Flows : toujours `async_show_form`, `async_create_entry`, `async_abort` ; jamais un type en simple chaîne (TypeError depuis HA 2026.12).
 - Gel : tant que Partition Map n'est pas au catalogue du Marketplace, seulement des travaux d'alignement, pas de nouvelle fonction.
-- Version cohérente partout : `VERSION`, `manifest.json`, `const.py` (`VERSION`), `PANEL_VERSION` dans `frontend/partition-map-panel.js`, `pyproject.toml`, README, CHANGELOG. Si `PANEL_VERSION` est oublié, le panneau affiche « mis à jour » en permanence (un test le vérifie).
+- Version cohérente partout : `VERSION`, `manifest.json`, `const.py` (`VERSION`), `pyproject.toml`, README, CHANGELOG.
+- Panneau : DOM construit élément par élément (`h()`), données en `textContent` uniquement, **jamais `innerHTML`** (un test le vérifie).
+- **Jamais de rechargement de page sans action de l'utilisateur** (revue du catalogue, PR #15482) : le panneau n'a plus de mécanisme de version propre, le socle hub_sdr s'en charge ; un test interdit `location.reload`, `sessionStorage` et `PANEL_VERSION` dans le panneau.
+- Revue du catalogue (note 00, « Leçons de la revue ») : pas d'`allowlist_external_dirs`, pas de données internes d'une autre intégration (`hass.data` d'une autre intégration, signaux), imports limités au `__all__` de la version courante de HA.
 - Toute évolution de `entry.data` : incrémenter `MINOR_VERSION` du config flow et compléter `async_migrate_entry`.
 
 ## Vérifications avant livraison

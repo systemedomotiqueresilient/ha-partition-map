@@ -2,6 +2,16 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.5] - 2026-12-18
+
+Corrections demandées par la revue du catalogue sur une autre intégration SDR (PR hacs/default #15482), appliquées avant la revue de Partition Map. Aucune nouvelle fonction.
+
+### Modifié
+- **Version minimale : Home Assistant 2026.12.** C'est la première version qui fournit le client « passthrough » de l'intégration `hassio` par une fonction ; avant, il fallait lire `hass.data["hassio"]`, une donnée interne d'une autre intégration, ce que la revue du catalogue refuse. Ce repli est supprimé, comme celui de `UpdateFailedUnreachable`. Sur une version plus ancienne, le Marketplace propose de lui-même la 0.7.4. README : section HACS retirée, recherche dans le Marketplace en premier.
+- **Panneau sans `innerHTML`** : il est construit élément par élément, toutes les données passent par `textContent` (règle du Hub SDR). Vérifié dans Chrome : rendu identique, et un nom de montage ou de partition contenant du HTML s'affiche comme du texte.
+- **Plus aucun rechargement automatique de la page.** Après une mise à jour, le panneau rechargeait toute l'interface de Home Assistant une fois, sans action de l'utilisateur. Ce mécanisme propre au panneau est supprimé (`PANEL_VERSION`, `sessionStorage`, bandeau « Ctrl+F5 ») : le socle du Hub SDR affiche un bandeau avec un bouton « Recharger la page », et seul ce clic recharge.
+- Socle `hub_sdr` 0.3.2, copié tel quel depuis ha-sdr (75eaf0b), empreintes vérifiées par `tests/test_hub.py`. Il apporte aussi, quand plusieurs intégrations SDR sont regroupées, la page « Compléments », l'aide à l'installation de l'application Companion dans les Réglages et les liens du site SDR dans l'À propos.
+
 ## [0.7.4] - 2026-12-17
 
 ### Corrigé

@@ -10,6 +10,20 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 from aiohasupervisor import SupervisorError
+from homeassistant.components.hassio import handler as hassio_handler
+from homeassistant.helpers import update_coordinator
+
+# Les tests tournent sur HA 2026.2.3 (dernière version pour Python 3.13), mais
+# Partition Map exige HA 2026.12 : on fournit ici les deux noms apparus depuis.
+# Le client passthrough est de toute façon remplacé dans chaque test.
+if not hasattr(update_coordinator, "UpdateFailedUnreachable"):
+    update_coordinator.UpdateFailedUnreachable = update_coordinator.UpdateFailed
+if not hasattr(hassio_handler, "get_supervisor_passthrough_client"):
+
+    def _missing_passthrough(hass: Any) -> Any:
+        raise RuntimeError("client passthrough non remplacé dans ce test")
+
+    hassio_handler.get_supervisor_passthrough_client = _missing_passthrough
 from aiohasupervisor.models import MountType
 from homeassistant.components.hassio.handler import HassioAPIError
 from homeassistant.core import HomeAssistant
